@@ -58,13 +58,16 @@ tests/browser-login-test.mjs'
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 git_public() { # git_public <git args...> -- auth against the public repo with the token
+  # The URL is appended LAST, so call with remote-less args: git_public push -q
   [ -f "$TOKEN_FILE" ] || die "GitHub token not found at $TOKEN_FILE (see header of this script)"
-  local askpass
-  askpass=$(mktemp)
-  printf '#!/bin/sh\ncat "%s"\n' "$TOKEN_FILE" > "$askpass"
-  chmod +x "$askpass"
-  trap 'rm -f "$askpass"' EXIT
-  GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$askpass" git -c credential.helper= "$@" "$PUBLIC_URL"
+  ASKPASS_FILE=$(mktemp)
+  printf '#!/bin/sh\ncat "%s"\n' "$TOKEN_FILE" > "$ASKPASS_FILE"
+  chmod +x "$ASKPASS_FILE"
+  trap 'rm -f "${ASKPASS_FILE:-}"' EXIT
+  GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$ASKPASS_FILE" git -c credential.helper= "$@" "$PUBLIC_URL"
+  rm -f "$ASKPASS_FILE"
+  ASKPASS_FILE=
+  trap - EXIT
 }
 
 # Open directory $2 relative to dir_fd $1 (retrying through dentry-cache flapping).
@@ -140,7 +143,8 @@ $mod"
     echo "public snapshot already up to date - nothing to push"
   else
     git commit -q -m "Sync: public snapshot from private $(cd_into "$PRIVATE"; git rev-parse --short HEAD)"
-    git_public push -q origin main
+    [ "$(git symbolic-ref --short HEAD)" = main ] || die "public repo is not on branch main - refusing to push"
+    git_public push -q
     echo "pushed public snapshot (private $(cd_into "$PRIVATE"; git rev-parse --short HEAD) -> public $(git rev-parse --short HEAD))"
   fi
 }
