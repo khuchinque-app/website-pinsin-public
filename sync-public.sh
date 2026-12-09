@@ -74,11 +74,21 @@ scrubs() { # re-apply the two IP scrubs in the public worktree
 
 ensure_public_repo() {
   [ -d "$PUBLIC/.git" ] || git clone --quiet "$PUBLIC_URL" "$PUBLIC"
+  ensure_git_identity "$PUBLIC"
+}
+
+ensure_git_identity() { # repo-local identity fallback so sync commits never fail
+  git -C "$1" config user.name >/dev/null 2>&1 || git -C "$1" config user.name khuchinque-app
+  git -C "$1" config user.email >/dev/null 2>&1 || git -C "$1" config user.email khuchinque-app@users.noreply.github.com
 }
 
 cmd_to_public() {
-  [ -z "$(git -C "$PRIVATE" status --porcelain)" ] \
-    || die "private repo has uncommitted changes - commit them first (to-public archives HEAD)"
+  # untracked files never reach the public snapshot (git archive HEAD is tracked-only),
+  # so only block on modified/deleted tracked files
+  local mod
+  mod=$(git -C "$PRIVATE" status --porcelain | grep -v '^??' || true)
+  [ -z "$mod" ] || die "private repo has modified tracked files - commit them first:
+$mod"
   ensure_public_repo
   [ -z "$(git -C "$PUBLIC" status --porcelain)" ] \
     || die "public worktree has uncommitted changes - clean it first (git -C $PUBLIC checkout -- .)"
@@ -98,7 +108,7 @@ cmd_to_public() {
 
 cmd_to_private() {
   ensure_public_repo
-  git -C "$PUBLIC" pull --ff-only --quiet
+  git -C "$PUBLIC" pull --ff-only origin main --quiet
   local protected f
   protected=$(mktemp)
   printf '%s\n' "$PROTECTED" > "$protected"
