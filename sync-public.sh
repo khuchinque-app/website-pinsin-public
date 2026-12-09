@@ -16,7 +16,7 @@
 #             private worktree (PROTECTED files are skipped so the scrubbed
 #             public versions never clobber the real private values), commit.
 #
-# Requirements: git. to-public additionally needs a GitHub token in
+# Requirements: git, python3. to-public additionally needs a GitHub token in
 #   ~/.config/pinsin-gh-token (chmod 600) or $PINSIN_GH_TOKEN.
 #
 set -eu
@@ -67,48 +67,88 @@ git_public() { # git_public <git args...> -- auth against the public repo with t
   GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="$askpass" git -c credential.helper= "$@" "$PUBLIC_URL"
 }
 
-scrubs() { # re-apply the two IP scrubs in the public worktree
-  sed -i 's|http://177\.202\.255\.90:9000|http://your-domain:9000|g' "$PUBLIC/apps/backend/medusa-config.ts"
-  sed -i 's|http://177\.202\.255\.90:9000|http://localhost:9000|g' "$PUBLIC/tests/browser-login-test.mjs"
+# Open directory $2 relative to dir_fd $1 (retrying through dentry-cache flapping).
+# Prints the new fd on success, returns 4 on failure.
+openat_retry() {
+  local parent=$1 name=$2 i out=""
+  for i in $(seq 1 60); do
+    out=$(python3 -c "import os,sys
+fd=int(sys.argv[1]); name=sys.argv[2]
+try:
+    print(os.open(name, os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd))
+except OSError:
+    pass" "$parent" "$name")
+    [ -n "$out" ] && { echo "$out"; return 0; }
+    sleep 0.5
+  done
+  return 4
+}
+
+# Walk $1 (an absolute path under /home) from /home down through openat +
+# /proc/self/fd links, so it does not depend on a reliable dentry cache for the
+# full path. Leaves the shell's CWD at the target.
+cd_into() {
+  local target=$1
+  if cd -- "$target" 2>/dev/null; then return 0; fi
+  local fd i part
+  fd=$(openat_retry / home) || die "cannot open /home (dentry cache flapping)"
+  cd -- "/proc/self/fd/$fd" || die "cannot use /proc/self/fd/$fd"
+  target=${target#/home}
+  target=${target#/}
+  while [ -n "$target" ]; do
+    part=${target%%/*}
+    case $target in */*) target=${target#"$part"/} ;; *) target= ;; esac
+    fd=$(openat_retry "$fd" "$part") || die "cannot open '$part' on the way to $1"
+    cd -- "/proc/self/fd/$fd" || die "cannot use /proc/self/fd/$fd for '$part'"
+  done
+  return 0
 }
 
 ensure_public_repo() {
-  [ -d "$PUBLIC/.git" ] || git clone --quiet "$PUBLIC_URL" "$PUBLIC"
-  ensure_git_identity "$PUBLIC"
+  [ -d .git ] || { cd_into "$PUBLIC"; git clone --quiet "$PUBLIC_URL" .; }
+  ensure_git_identity
 }
 
 ensure_git_identity() { # repo-local identity fallback so sync commits never fail
-  git -C "$1" config user.name >/dev/null 2>&1 || git -C "$1" config user.name khuchinque-app
-  git -C "$1" config user.email >/dev/null 2>&1 || git -C "$1" config user.email khuchinque-app@users.noreply.github.com
+  git config user.name >/dev/null 2>&1 || git config user.name khuchinque-app
+  git config user.email >/dev/null 2>&1 || git config user.email khuchinque-app@users.noreply.github.com
+}
+
+scrubs() { # re-apply the two IP scrubs (run with CWD = public worktree)
+  sed -i 's|http://177\.202\.255\.90:9000|http://your-domain:9000|g' apps/backend/medusa-config.ts
+  sed -i 's|http://177\.202\.255\.90:9000|http://localhost:9000|g' tests/browser-login-test.mjs
 }
 
 cmd_to_public() {
   # untracked files never reach the public snapshot (git archive HEAD is tracked-only),
   # so only block on modified/deleted tracked files
   local mod
-  mod=$(git -C "$PRIVATE" status --porcelain | grep -v '^??' || true)
+  cd_into "$PRIVATE"
+  mod=$(git status --porcelain | grep -v '^??' || true)
   [ -z "$mod" ] || die "private repo has modified tracked files - commit them first:
 $mod"
+  cd_into "$PUBLIC"
   ensure_public_repo
-  [ -z "$(git -C "$PUBLIC" status --porcelain)" ] \
-    || die "public worktree has uncommitted changes - clean it first (git -C $PUBLIC checkout -- .)"
+  [ -z "$(git status --porcelain)" ] \
+    || die "public worktree has uncommitted changes - clean it first (cd into it and: git checkout -- . && git clean -fd)"
   # wipe public-tracked content, re-extract the sanitized set from private HEAD
-  git -C "$PUBLIC" rm -rq . 2>/dev/null || true
-  (cd "$PRIVATE" && git archive HEAD $INCLUDE) | tar -x -C "$PUBLIC"
+  git rm -rq . 2>/dev/null || true
+  (cd_into "$PRIVATE" && git archive HEAD $INCLUDE) | tar -x -C .
   scrubs
-  git -C "$PUBLIC" add -A
-  if git -C "$PUBLIC" diff --cached --quiet; then
+  git add -A
+  if git diff --cached --quiet; then
     echo "public snapshot already up to date - nothing to push"
   else
-    git -C "$PUBLIC" commit -q -m "Sync: public snapshot from private $(git -C "$PRIVATE" rev-parse --short HEAD)"
+    git commit -q -m "Sync: public snapshot from private $(cd_into "$PRIVATE"; git rev-parse --short HEAD)"
     git_public push -q origin main
-    echo "pushed public snapshot (private $(git -C "$PRIVATE" rev-parse --short HEAD) -> public $(git -C "$PUBLIC" rev-parse --short HEAD))"
+    echo "pushed public snapshot (private $(cd_into "$PRIVATE"; git rev-parse --short HEAD) -> public $(git rev-parse --short HEAD))"
   fi
 }
 
 cmd_to_private() {
+  cd_into "$PUBLIC"
   ensure_public_repo
-  git -C "$PUBLIC" pull --ff-only origin main --quiet
+  git pull --ff-only origin main --quiet
   local protected f
   protected=$(mktemp)
   printf '%s\n' "$PROTECTED" > "$protected"
@@ -117,15 +157,16 @@ cmd_to_private() {
       echo "  skip (protected): $f"
       continue
     fi
-    mkdir -p "$PRIVATE/$(dirname "$f")"
-    cp -f "$PUBLIC/$f" "$PRIVATE/$f"
-  done < <(git -C "$PUBLIC" ls-files)
+    mkdir -p "../$(dirname "$f")"
+    cp -f "$f" "../$f"
+  done < <(git ls-files)
   rm -f "$protected"
-  git -C "$PRIVATE" add -A
-  if git -C "$PRIVATE" diff --cached --quiet; then
+  cd_into "$PRIVATE"
+  git add -A
+  if git diff --cached --quiet; then
     echo "private repo already matches public snapshot - nothing to commit"
   else
-    git -C "$PRIVATE" commit -q -m "Sync: pull public snapshot $(git -C "$PUBLIC" rev-parse --short HEAD) into private"
+    git commit -q -m "Sync: pull public snapshot $(cd_into "$PUBLIC"; git rev-parse --short HEAD) into private"
     echo "committed public changes into private (push the private repo separately if you want it on GitHub)"
   fi
 }
