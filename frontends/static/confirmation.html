@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Konfirmasi Pesanan — PINSIN SNACK</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap" id="main">
+      <p class="muted">Memuat pesanan…</p>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="assets/qrcode.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("Keranjang")
+        P.mountWhatsAppFloat()
+
+        const main = P.el("#main")
+        const orderId = new URLSearchParams(location.search).get("order")
+        if (!orderId) {
+          main.innerHTML = '<div class="error">Pesanan tidak ditemukan.</div>'
+          return
+        }
+
+        let data
+        try {
+          data = await P.getConfirmation(orderId)
+        } catch (error) {
+          main.innerHTML =
+            '<div class="error">' + P.escapeHtml(error.message) + "</div>"
+          return
+        }
+
+        const { order, payment } = data
+        const bankName = payment.bank_name || "[BELUM DIISI]"
+        const accountNumber = payment.bank_account_number || "-"
+        const accountHolder = payment.bank_account_holder || "-"
+
+        main.innerHTML =
+          '<div class="panel">' +
+          '<span class="badge ' + (payment.already_paid ? "ok" : "") + '">' +
+          (payment.already_paid ? "Pembayaran diterima" : "Menunggu pembayaran") +
+          "</span>" +
+          "<h1>Pesanan #" + order.display_id + "</h1>" +
+          '<p class="sub">Simpan halaman ini. Batas pembayaran: <strong>' +
+          new Date(payment.deadline).toLocaleString("id-ID") +
+          "</strong></p>" +
+          order.items
+            .map(
+              (item) =>
+                '<div class="line"><span>' +
+                P.escapeHtml(item.title) +
+                " × " + item.quantity + "</span><span>" +
+                P.idr(item.total) + "</span></div>"
+            )
+            .join("") +
+          '<div class="line total"><span>Total yang harus dibayar</span><span>' +
+          P.idr(payment.amount_due) +
+          "</span></div>" +
+          (payment.unique_code
+            ? '<p class="note">Pembayaran harus <strong>tepat sampai 3 angka terakhir</strong>. Kode unik <strong>' +
+              payment.unique_code +
+              "</strong> dipakai untuk mencocokkan transfer Anda.</p>"
+            : "") +
+          "</div>" +
+
+          '<div class="panel">' +
+          "<h2>1. Transfer bank</h2>" +
+          '<div class="copy-row"><span><span class="muted">Bank</span><br><span class="val">' +
+          P.escapeHtml(bankName) +
+          "</span></span></div>" +
+          '<div class="copy-row"><span><span class="muted">Nomor rekening</span><br><span class="val">' +
+          P.escapeHtml(accountNumber) +
+          '</span></span><button data-copy="' +
+          P.escapeHtml(accountNumber) +
+          '">Salin</button></div>' +
+          '<div class="copy-row"><span><span class="muted">Atas nama</span><br><span class="val">' +
+          P.escapeHtml(accountHolder) +
+          "</span></span></div>" +
+          '<div class="copy-row"><span><span class="muted">Jumlah transfer</span><br><span class="val">' +
+          P.idr(payment.amount_due) +
+          '</span></span><button data-copy="' +
+          payment.amount_due +
+          '">Salin</button></div>' +
+          "</div>" +
+
+          '<div class="panel qr">' +
+          "<h2>2. Atau scan QRIS</h2>" +
+          (payment.qris_image_url
+            ? '<img src="' + P.escapeHtml(payment.qris_image_url) + '" alt="QRIS merchant" style="max-width:260px" />' +
+              '<p class="caption">Masukkan nominal <strong>' +
+              P.idr(payment.amount_due) +
+              "</strong> setelah scan.</p>"
+            : '<p class="note">Gambar QRIS belum diunggah. Superadmin dapat mengunggahnya di pengaturan pembayaran.</p>') +
+          "</div>" +
+
+          '<div class="panel">' +
+          "<h2>3. Konfirmasi via WhatsApp</h2>" +
+          '<a class="btn" href="' +
+          P.escapeHtml(payment.whatsapp_link) +
+          '" target="_blank" rel="noopener">Konfirmasi via WhatsApp</a>' +
+          '<div class="qr" style="margin-top:16px"><div id="wa-qr"></div>' +
+          '<p class="caption">Buka dari HP lain: scan QR ini untuk membuka chat WhatsApp berisi detail pesanan.</p></div>' +
+          "</div>" +
+
+          '<p class="muted" style="font-size:.82rem">Status pembayaran: ' +
+          P.escapeHtml(order.payment_status || "menunggu") +
+          ". Pesanan otomatis dibatalkan bila tidak dibayar dalam " +
+          payment.payment_deadline_hours +
+          " jam.</p>"
+
+        main.querySelectorAll("[data-copy]").forEach((button) => {
+          button.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(button.dataset.copy)
+              P.toast("Disalin")
+            } catch (error) {
+              P.toast("Gagal menyalin", true)
+            }
+          }
+        })
+
+        P.renderQr(P.el("#wa-qr"), payment.whatsapp_link, 200)
+      })()
+    </script>
+  </body>
+</html>

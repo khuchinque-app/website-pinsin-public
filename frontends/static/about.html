@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tentang Kami — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <div class="crumbs"><a href="index.html">Beranda</a> / Tentang Kami</div>
+      <div class="panel">
+        <h1 style="color: var(--red-dark); margin-top: 0">PINSIN SNACK</h1>
+        <p>
+          Distributor kue kering, grosir &amp; eceran sejak 1985. Kami melayani
+          pembelian eceran untuk keluarga dan grosir untuk reseller, warung,
+          toko oleh-oleh, serta kebutuhan hampers perusahaan.
+        </p>
+        <p>
+          Semua produk dikemas per box dan per karton. Harga grosir otomatis
+          berlaku untuk akun reseller yang terdaftar.
+        </p>
+        <h2>Pembayaran</h2>
+        <p>
+          Transfer bank, QRIS, atau konfirmasi langsung lewat WhatsApp. Setiap
+          pesanan mendapat kode unik 3 angka untuk memudahkan pencocokan
+          pembayaran.
+        </p>
+        <h2>Hubungi kami</h2>
+        <p>
+          WhatsApp:
+          <a id="wa-link" href="#" target="_blank" rel="noopener"></a><br />
+          Jam operasional: Senin–Sabtu, 08.00–17.00 WIB.
+        </p>
+      </div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("Tentang Kami")
+        const link = P.el("#wa-link")
+        link.href = "https://wa.me/" + (P.cfg.WHATSAPP_FALLBACK || "6282115158383")
+        link.textContent = "+" + (P.cfg.WHATSAPP_FALLBACK || "6282115158383")
+      })()
+    </script>
+  </body>
+</html>

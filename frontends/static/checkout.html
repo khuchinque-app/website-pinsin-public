@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout — PINSIN SNACK</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <h1>Checkout</h1>
+      <p class="sub">Isi alamat pengiriman, pilih ongkir, lalu konfirmasi pesanan.</p>
+      <div class="steps"><span class="on">1. Alamat</span><span id="step2">2. Ongkir</span><span id="step3">3. Pesanan</span></div>
+      <div id="error"></div>
+
+      <form id="form" class="panel" novalidate>
+        <div class="row-2">
+          <div class="field"><label for="first_name">Nama depan *</label><input id="first_name" required /></div>
+          <div class="field"><label for="last_name">Nama belakang</label><input id="last_name" /></div>
+        </div>
+        <div class="field"><label for="email">Email *</label><input id="email" type="email" required placeholder="nama@email.com" /></div>
+        <div class="field"><label for="phone">Nomor HP (WhatsApp) *</label><input id="phone" required placeholder="+62812xxxxxxx" /></div>
+        <div class="field"><label for="address_1">Alamat lengkap *</label><input id="address_1" required placeholder="Jalan, nomor rumah, RT/RW" /></div>
+        <div class="row-2">
+          <div class="field"><label for="province">Provinsi *</label><input id="province" required placeholder="Jawa Barat" /></div>
+          <div class="field"><label for="city">Kota/Kabupaten *</label><input id="city" required placeholder="Bandung" /></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label for="kecamatan">Kecamatan *</label><input id="kecamatan" required /></div>
+          <div class="field"><label for="kelurahan">Kelurahan/Desa *</label><input id="kelurahan" required /></div>
+        </div>
+        <div class="field"><label for="postal_code">Kode pos *</label><input id="postal_code" required inputmode="numeric" /></div>
+        <div class="field"><label for="notes">Catatan (opsional)</label><input id="notes" placeholder="Contoh: titip di pos keamanan" /></div>
+
+        <div id="shipping-wrap" hidden>
+          <h2>Pilih ongkir</h2>
+          <div id="shipping"></div>
+        </div>
+
+        <div class="line total"><span>Total</span><span id="total">—</span></div>
+        <button class="btn" id="submit" type="submit" style="margin-top:10px">Lanjut</button>
+        <p class="muted" style="font-size:.8rem;margin-bottom:0">
+          Pembayaran tidak diproses otomatis. Setelah pesanan dibuat, Anda akan
+          mendapat instruksi transfer bank / QRIS dan tombol konfirmasi WhatsApp.
+        </p>
+      </form>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("Keranjang")
+        P.mountWhatsAppFloat()
+
+        const form = P.el("#form")
+        const errorBox = P.el("#error")
+        let cart = await P.fetchCart()
+        if (!cart || !cart.items || !cart.items.length) {
+          location.replace("cart.html")
+          return
+        }
+
+        P.el("#total").textContent = P.idr(cart.total)
+
+        let step = "address"
+        let options = []
+
+        function readForm() {
+          const value = (id) => P.el("#" + id).value.trim()
+          return {
+            first_name: value("first_name"),
+            last_name: value("last_name"),
+            email: value("email"),
+            phone: value("phone").replace(/[\s-]/g, ""),
+            address_1: value("address_1"),
+            province: value("province"),
+            city: value("city"),
+            postal_code: value("postal_code"),
+            country_code: "id",
+            metadata: {
+              kecamatan: value("kecamatan"),
+              kelurahan: value("kelurahan"),
+              notes: value("notes"),
+            },
+          }
+        }
+
+        function validate(address) {
+          const required = [
+            "first_name",
+            "email",
+            "phone",
+            "address_1",
+            "province",
+            "city",
+            "postal_code",
+          ]
+          const labels = {
+            first_name: "nama depan",
+            email: "email",
+            phone: "nomor HP",
+            address_1: "alamat",
+            province: "provinsi",
+            city: "kota/kabupaten",
+            postal_code: "kode pos",
+          }
+          const missing = required.filter((key) => !address[key])
+          if (!address.metadata.kecamatan) missing.push("kecamatan")
+          if (!address.metadata.kelurahan) missing.push("kelurahan")
+          if (missing.length) {
+            return "Lengkapi: " + missing.map((key) => labels[key] || key).join(", ")
+          }
+          if (!/^(\+62|62|0)8[1-9][0-9]{6,11}$/.test(address.phone)) {
+            return "Format nomor HP tidak valid. Contoh: +6281234567890"
+          }
+          if (!/^\d{5}$/.test(address.postal_code)) {
+            return "Kode pos harus 5 angka."
+          }
+          return null
+        }
+
+        form.onsubmit = async function (event) {
+          event.preventDefault()
+          errorBox.innerHTML = ""
+          const button = P.el("#submit")
+
+          const address = readForm()
+          if (step === "address") {
+            const problem = validate(address)
+            if (problem) {
+              P.showError(errorBox, problem)
+              return
+            }
+            button.disabled = true
+            button.textContent = "Menyimpan alamat…"
+            try {
+              await P.setAddress(cart.id, address)
+              await P.api("/store/carts/" + cart.id, {
+                method: "POST",
+                body: { email: address.email },
+              })
+              options = await P.getShippingOptions(cart.id)
+              if (!options.length) throw new Error("Belum ada metode pengiriman.")
+
+              P.el("#shipping").innerHTML = options
+                .map(
+                  (option, index) =>
+                    '<label class="copy-row" style="cursor:pointer">' +
+                    '<span><input type="radio" name="shipping" value="' +
+                    index +
+                    '" ' +
+                    (index === 0 ? "checked" : "") +
+                    "/> " +
+                    P.escapeHtml(option.name) +
+                    "</span><span class=\"val\">" +
+                    P.idr(option.amount) +
+                    "</span></label>"
+                )
+                .join("")
+              P.el("#shipping-wrap").hidden = false
+              P.el("#step2").classList.add("on")
+              step = "shipping"
+              button.textContent = "Buat pesanan"
+              P.el("#shipping-wrap").scrollIntoView({ behavior: "smooth" })
+            } catch (error) {
+              P.showError(errorBox, error.message)
+            } finally {
+              button.disabled = false
+            }
+            return
+          }
+
+          if (step === "shipping") {
+            const selected = form.querySelector('input[name="shipping"]:checked')
+            if (!selected) {
+              P.showError(errorBox, "Pilih metode pengiriman dulu.")
+              return
+            }
+            button.disabled = true
+            button.textContent = "Memproses pesanan…"
+            try {
+              const option = options[Number(selected.value)]
+              await P.setShippingMethod(cart.id, option.id)
+              const order = await P.completeCart(cart.id)
+              if (!order || !order.id) {
+                throw new Error(
+                  "Pesanan belum bisa diselesaikan. Cek stok atau ulangi beberapa saat lagi."
+                )
+              }
+              P.clearCart()
+              location.replace("confirmation.html?order=" + encodeURIComponent(order.id))
+            } catch (error) {
+              P.showError(errorBox, error.message)
+              button.disabled = false
+              button.textContent = "Buat pesanan"
+            }
+          }
+        }
+      })()
+    </script>
+  </body>
+</html>

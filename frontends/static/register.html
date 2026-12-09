@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Daftar — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap" style="max-width: 520px">
+      <div class="crumbs"><a href="index.html">Beranda</a> / Daftar</div>
+      <div class="panel">
+        <h2>Daftar akun</h2>
+        <p class="muted" style="font-size: 0.85rem">
+          Daftar untuk menyimpan wishlist dan melihat riwayat pesanan. Harga
+          reseller diatur oleh admin setelah akun terdaftar.
+        </p>
+        <div id="error"></div>
+        <form id="register-form">
+          <div class="row-2">
+            <div class="field">
+              <label for="first_name">Nama depan</label>
+              <input id="first_name" required />
+            </div>
+            <div class="field">
+              <label for="last_name">Nama belakang</label>
+              <input id="last_name" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" required autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="phone">Nomor HP (WhatsApp)</label>
+            <input id="phone" placeholder="+62812xxxxxxx" />
+          </div>
+          <div class="field">
+            <label for="password">Kata sandi (minimal 8 karakter)</label>
+            <input id="password" type="password" required minlength="8" autocomplete="new-password" />
+          </div>
+          <button class="btn full" type="submit">Daftar</button>
+        </form>
+        <p class="muted" style="font-size: 0.85rem; margin-top: 14px">
+          Sudah punya akun? <a href="login.html" style="color: var(--red)">Masuk</a>
+        </p>
+      </div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("")
+
+        P.el("#register-form").onsubmit = async (event) => {
+          event.preventDefault()
+          const button = event.target.querySelector("button")
+          button.disabled = true
+          P.el("#error").innerHTML = ""
+          try {
+            await P.register(
+              P.el("#email").value.trim(),
+              P.el("#password").value,
+              {
+                first_name: P.el("#first_name").value.trim(),
+                last_name: P.el("#last_name").value.trim(),
+                phone: P.el("#phone").value.trim() || null,
+              }
+            )
+            location.href = "account.html"
+          } catch (error) {
+            P.showError(P.el("#error"), error.message)
+            button.disabled = false
+          }
+        }
+      })()
+    </script>
+  </body>
+</html>

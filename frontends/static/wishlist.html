@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wishlist — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <div class="crumbs"><a href="index.html">Beranda</a> / Wishlist</div>
+      <div class="section-head">
+        <h2>Wishlist</h2>
+        <span class="muted" id="count"></span>
+      </div>
+      <div id="wishlist">
+        <p class="muted">Memuat…</p>
+      </div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("")
+
+        if (!localStorage.getItem(P.tokenKey)) {
+          P.el("#wishlist").innerHTML =
+            '<div class="panel"><p>Masuk untuk melihat wishlist Anda.</p>' +
+            '<a class="btn" href="login.html?next=wishlist.html">Masuk</a></div>'
+          return
+        }
+
+        const items = await P.getWishlist()
+        P.el("#count").textContent = items.length + " produk"
+
+        if (!items.length) {
+          P.el("#wishlist").innerHTML =
+            '<div class="panel"><p>Wishlist masih kosong.</p>' +
+            '<a class="btn secondary" href="products.html">Lihat produk</a></div>'
+          return
+        }
+
+        P.el("#wishlist").innerHTML =
+          '<div class="panel">' +
+          items
+            .map((item) => {
+              const product = item.product || {}
+              return (
+                '<div class="item">' +
+                (product.thumbnail
+                  ? '<img class="thumb" src="' + P.escapeHtml(product.thumbnail) + '" alt="" />'
+                  : '<div class="thumb"></div>') +
+                '<div><a href="product.html?handle=' +
+                encodeURIComponent(product.handle || "") +
+                '"><span class="strong">' +
+                P.escapeHtml(product.title || "Produk") +
+                '</span></a><div class="muted" style="font-size:.82rem">' +
+                P.escapeHtml(product.handle || "") +
+                "</div></div>" +
+                '<button class="btn ghost sm" data-remove="' + item.id + '">Hapus</button></div>'
+              )
+            })
+            .join("") +
+          "</div>"
+
+        document.querySelectorAll("[data-remove]").forEach((button) => {
+          button.onclick = async () => {
+            try {
+              await P.removeFromWishlist(button.dataset.remove)
+              location.reload()
+            } catch (error) {
+              P.toast(error.message, true)
+            }
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>

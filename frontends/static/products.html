@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Semua Produk — PINSIN SNACK</title>
+    <meta name="description" content="Katalog kue kering, snack, cokelat, dan paket hampers PINSIN. Harga grosir dan eceran per box." />
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+
+    <main class="wrap">
+      <div class="crumbs"><a href="index.html">Beranda</a> / <span id="crumb">Semua Produk</span></div>
+      <div class="section-head">
+        <h2 id="page-title">Semua Produk</h2>
+        <span class="muted" id="result-count"></span>
+      </div>
+
+      <div class="chips" id="category-chips"></div>
+
+      <div class="toolbar">
+        <select id="brand-filter"><option value="">Semua Brand</option></select>
+        <select id="sort-filter">
+          <option value="relevance">Urutkan: Relevan</option>
+          <option value="price-asc">Harga terendah</option>
+          <option value="price-desc">Harga tertinggi</option>
+          <option value="name">Nama A–Z</option>
+        </select>
+        <input id="search-input" type="search" placeholder="Cari produk…" />
+      </div>
+
+      <div id="error"></div>
+      <div class="grid" id="products">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </main>
+
+    <footer id="site-footer" class="site"></footer>
+
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("Semua Produk")
+
+        const params = new URLSearchParams(location.search)
+        let activeCategory = params.get("kategori") || ""
+        let activeBrand = params.get("brand") || ""
+        let query = params.get("q") || ""
+        let sort = "relevance"
+        let all = []
+        let brands = []
+
+        try {
+          all = await P.listProducts()
+        } catch (error) {
+          P.showError(P.el("#error"), error.message)
+          return
+        }
+
+        try {
+          const response = await P.api("/store/brands")
+          brands = response.brands || []
+        } catch (error) {}
+
+        const categories = []
+        all.forEach((product) => {
+          ;(product.categories || []).forEach((category) => {
+            if (!categories.includes(category.name)) categories.push(category.name)
+          })
+        })
+
+        const chips = P.el("#category-chips")
+        const renderChips = () => {
+          chips.innerHTML =
+            '<span class="chip ' + (activeCategory ? "" : "on") + '" data-cat="">Semua</span>' +
+            categories
+              .map(
+                (name) =>
+                  '<span class="chip ' + (activeCategory === name ? "on" : "") +
+                  '" data-cat="' + P.escapeHtml(name) + '">' + P.escapeHtml(name) + "</span>"
+              )
+              .join("")
+          chips.querySelectorAll(".chip").forEach((node) => {
+            node.onclick = () => {
+              activeCategory = node.dataset.cat
+              renderChips()
+              render()
+            }
+          })
+        }
+
+        P.el("#brand-filter").innerHTML =
+          '<option value="">Semua Brand</option>' +
+          brands
+            .map(
+              (brand) =>
+                '<option value="' + P.escapeHtml(brand.slug) + '"' +
+                (activeBrand === brand.slug ? " selected" : "") + ">" +
+                P.escapeHtml(brand.name) + "</option>"
+            )
+            .join("")
+
+        P.el("#brand-filter").onchange = (event) => {
+          activeBrand = event.target.value
+          render()
+        }
+        P.el("#sort-filter").onchange = (event) => {
+          sort = event.target.value
+          render()
+        }
+
+        const searchInput = P.el("#search-input")
+        searchInput.value = query
+        searchInput.oninput = () => {
+          query = searchInput.value.trim()
+          render()
+        }
+
+        const matches = (product) => {
+          if (
+            activeCategory &&
+            !(product.categories || []).some((category) => category.name === activeCategory)
+          ) {
+            return false
+          }
+          const meta = product.metadata || {}
+          if (activeBrand && meta.brand_slug !== activeBrand) return false
+          if (params.get("promo") && !/terlaris|promo/i.test((product.collection || {}).title || "")) {
+            return false
+          }
+          if (query) {
+            const haystack = [
+              product.title,
+              product.description,
+              meta.brand_name,
+              ...(product.categories || []).map((category) => category.name),
+            ]
+              .join(" ")
+              .toLowerCase()
+            if (!haystack.includes(query.toLowerCase())) return false
+          }
+          return true
+        }
+
+        function render() {
+          let list = all.filter(matches)
+
+          if (sort === "price-asc" || sort === "price-desc") {
+            list = list.slice().sort((a, b) => {
+              const pa = P.variantPrice((a.variants || [])[0] || {})
+              const pb = P.variantPrice((b.variants || [])[0] || {})
+              return sort === "price-asc" ? pa - pb : pb - pa
+            })
+          } else if (sort === "name") {
+            list = list.slice().sort((a, b) => a.title.localeCompare(b.title, "id"))
+          }
+
+          P.el("#result-count").textContent = list.length + " produk"
+          P.el("#page-title").textContent = activeCategory || "Semua Produk"
+          P.el("#crumb").textContent = activeCategory || "Semua Produk"
+
+          P.el("#products").innerHTML = list.length
+            ? list.map(P.productCard).join("")
+            : '<p class="muted">Tidak ada produk yang cocok. Coba kata kunci lain.</p>'
+        }
+
+        renderChips()
+        render()
+      })()
+    </script>
+  </body>
+</html>

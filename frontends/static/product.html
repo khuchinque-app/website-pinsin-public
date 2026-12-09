@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Detail Produk — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap" id="main">
+      <p class="muted" style="padding:24px 0">Memuat produk…</p>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("")
+
+        const main = P.el("#main")
+        const params = new URLSearchParams(location.search)
+        const handle = params.get("handle") || params.get("id")
+
+        if (!handle) {
+          main.innerHTML = '<div class="error">Produk tidak ditemukan.</div>'
+          return
+        }
+
+        let product
+        try {
+          product = await P.getProduct(handle)
+          if (!product) throw new Error("Produk tidak ditemukan.")
+        } catch (error) {
+          main.innerHTML = '<div class="error">' + P.escapeHtml(error.message) + "</div>"
+          return
+        }
+
+        const variants = product.variants || []
+        let selected = variants[0]
+        const meta = product.metadata || {}
+        const brand = meta.brand_name || ""
+        document.title = product.title + " — PINSIN SNACK"
+
+        const infoRow = (label, value) =>
+          '<div class="line"><span class="muted">' + label + "</span><span>" +
+          P.escapeHtml(value) + "</span></div>"
+
+        main.innerHTML =
+          '<div class="crumbs"><a href="index.html">Beranda</a> / <a href="products.html">Produk</a> / ' +
+          P.escapeHtml(product.title) + "</div>" +
+          '<div class="product-top">' +
+          '<div class="product-media">' +
+          (product.thumbnail
+            ? '<img src="' + P.escapeHtml(product.thumbnail) + '" alt="' + P.escapeHtml(product.title) + '" />'
+            : "") +
+          "</div>" +
+          '<div class="product-info">' +
+          (brand
+            ? '<a class="badge" href="products.html?brand=' + encodeURIComponent(meta.brand_slug) + '">' +
+              P.escapeHtml(brand) + "</a>"
+            : "") +
+          "<h1>" + P.escapeHtml(product.title) + "</h1>" +
+          '<p class="muted">' + P.escapeHtml(product.description || "") + "</p>" +
+          '<div class="price-lg" id="price">' + P.idr(P.variantPrice(selected)) + " <small style=\"font-size:.8rem;color:var(--muted)\">/ box</small></div>" +
+          '<p class="muted" style="font-size:.85rem">Minimal pembelian <span id="moq">' +
+          (Number((selected.metadata || {}).moq) > 1 ? selected.metadata.moq : 1) +
+          "</span> box</p>" +
+          "<h2>Pilih ukuran box</h2><div id=\"variants\">" +
+          variants
+            .map(
+              (variant, index) =>
+                '<label class="opt ' + (index === 0 ? "selected" : "") + '" data-index="' + index + '">' +
+                '<span><input type="radio" name="variant" value="' + index + '" ' +
+                (index === 0 ? "checked" : "") + " /> " +
+                P.escapeHtml(variant.title) + "</span>" +
+                '<span class="val">' + P.idr(P.variantPrice(variant)) + "</span></label>"
+            )
+            .join("") +
+          "</div>" +
+          '<div class="field" style="margin-top:12px"><label for="qty">Jumlah box</label>' +
+          '<input id="qty" type="number" min="1" value="1" inputmode="numeric" /></div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn" id="add" style="flex:1">Tambah ke Keranjang</button>' +
+          '<button class="btn secondary" id="wish" title="Simpan ke wishlist">♡ Wishlist</button>' +
+          "</div>" +
+          '<div style="margin-top:8px"><a class="btn ghost full" target="_blank" rel="noopener" id="ask" href="#">Tanya via WhatsApp</a></div>' +
+          "</div></div>" +
+
+          '<div class="panel" style="margin-top:20px">' +
+          "<h2>Harga reseller per box</h2>" +
+          '<div class="line"><span class="muted">Jumlah</span><span class="muted">Harga</span></div>' +
+          '<div class="line"><span>1–4 box</span><span class="strong">Harga retail</span></div>' +
+          '<div class="line"><span>5–19 box</span><span class="strong">Harga reseller</span></div>' +
+          '<div class="line"><span>20+ box</span><span class="strong">Harga grosir</span></div>' +
+          '<p class="note">Harga bertiers otomatis berlaku setelah Anda masuk sebagai customer grup Reseller/Grosir. Untuk pembelian grosir besar, hubungi WhatsApp.</p>' +
+          "</div>" +
+
+          '<div class="panel"><h2>Informasi Produk</h2>' +
+          infoRow("Masa simpan", meta.shelf_life_days ? meta.shelf_life_days + " hari" : "—") +
+          infoRow("Penyimpanan", meta.storage || "—") +
+          infoRow("Komposisi", meta.ingredients || "—") +
+          infoRow("Alergen", meta.allergens || "—") +
+          infoRow("Sertifikat halal", meta.halal_certificate || "Belum diisi") +
+          infoRow("BPOM MD", meta.bpom_md || "Belum diisi") +
+          infoRow("PIRT", meta.pirt || "Belum diisi") +
+          infoRow("Berat", (selected.weight || 0) + " gram") +
+          infoRow("SKU", selected.sku || "—") +
+          "</div>"
+
+        const priceNode = P.el("#price")
+        const qtyNode = P.el("#qty")
+        const moqNode = P.el("#moq")
+
+        const setSelected = (index) => {
+          selected = variants[index]
+          priceNode.innerHTML =
+            P.idr(P.variantPrice(selected)) +
+            ' <small style="font-size:.8rem;color:var(--muted)">/ box</small>'
+          const moq = Number((selected.metadata || {}).moq) > 1 ? Number(selected.metadata.moq) : 1
+          moqNode.textContent = moq
+          qtyNode.min = moq
+          qtyNode.value = Math.max(Number(qtyNode.value) || 1, moq)
+          document.querySelectorAll(".opt").forEach((node, i) => {
+            node.classList.toggle("selected", i === index)
+            node.querySelector("input").checked = i === index
+          })
+        }
+
+        document.querySelectorAll(".opt").forEach((node) => {
+          node.onclick = () => setSelected(Number(node.dataset.index))
+        })
+
+        P.el("#add").onclick = async function () {
+          const button = this
+          const quantity = Number(qtyNode.value) || 1
+          const moq = Number(qtyNode.min) || 1
+          if (quantity < moq) {
+            P.toast("Minimal pembelian " + moq + " box untuk ukuran ini.", true)
+            return
+          }
+          button.disabled = true
+          button.textContent = "Menambahkan…"
+          try {
+            await P.addToCart(selected.id, quantity)
+            P.toast("Ditambahkan ke keranjang")
+            setTimeout(() => (location.href = "cart.html"), 500)
+          } catch (error) {
+            P.toast(error.message, true)
+          } finally {
+            button.disabled = false
+            button.textContent = "Tambah ke Keranjang"
+          }
+        }
+
+        P.el("#wish").onclick = async function () {
+          try {
+            const ok = await P.addToWishlist(product.id, selected.id)
+            if (ok) P.toast("Disimpan ke wishlist")
+          } catch (error) {
+            P.toast(error.message, true)
+          }
+        }
+
+        P.el("#ask").href =
+          "https://wa.me/" + (P.cfg.WHATSAPP_FALLBACK || "6282115158383") +
+          "?text=" + encodeURIComponent("Halo, saya mau tanya produk " + product.title)
+      })()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Masuk — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap" style="max-width: 460px">
+      <div class="crumbs"><a href="index.html">Beranda</a> / Masuk</div>
+      <div class="panel">
+        <h2>Masuk ke akun Anda</h2>
+        <p class="muted" style="font-size: 0.85rem">
+          Akun reseller memakai harga grosir otomatis.
+        </p>
+        <div id="error"></div>
+        <form id="login-form">
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" type="email" required autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="password">Kata sandi</label>
+            <input id="password" type="password" required autocomplete="current-password" />
+          </div>
+          <button class="btn full" type="submit">Masuk</button>
+        </form>
+        <p class="muted" style="font-size: 0.85rem; margin-top: 14px">
+          Belum punya akun? <a href="register.html" style="color: var(--red)">Daftar</a>
+        </p>
+      </div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("")
+        const next = new URLSearchParams(location.search).get("next") || "account.html"
+
+        P.el("#login-form").onsubmit = async (event) => {
+          event.preventDefault()
+          const button = event.target.querySelector("button")
+          button.disabled = true
+          P.el("#error").innerHTML = ""
+          try {
+            await P.login(
+              P.el("#email").value.trim(),
+              P.el("#password").value
+            )
+            location.href = next
+          } catch (error) {
+            P.showError(P.el("#error"), error.message)
+            button.disabled = false
+          }
+        }
+      })()
+    </script>
+  </body>
+</html>

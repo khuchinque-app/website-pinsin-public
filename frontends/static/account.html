@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Akun Saya — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <div class="crumbs"><a href="index.html">Beranda</a> / Akun Saya</div>
+      <h1 style="color: var(--red-dark)">Akun Saya</h1>
+      <div id="account"><p class="muted">Memuat…</p></div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("")
+
+        if (!localStorage.getItem(P.tokenKey)) {
+          P.el("#account").innerHTML =
+            '<div class="panel"><p>Masuk untuk melihat akun Anda.</p>' +
+            '<a class="btn" href="login.html?next=account.html">Masuk</a></div>'
+          return
+        }
+
+        const customer = await P.loadCustomer()
+        const wishlist = await P.getWishlist()
+
+        let orders = []
+        try {
+          const response = await P.authApi("/store/orders?limit=20&fields=id,display_id,total,status,created_at,currency_code")
+          orders = response.orders || []
+        } catch (error) {}
+
+        P.el("#account").innerHTML =
+          '<div class="panel"><h2>' +
+          P.escapeHtml(((customer.first_name || "") + " " + (customer.last_name || "")).trim() || "Pelanggan") +
+          "</h2><p class=\"muted\">" +
+          P.escapeHtml(customer.email || "") +
+          "</p>" +
+          '<p>Wishlist: <strong>' + wishlist.length + "</strong> produk</p>" +
+          '<a class="btn secondary" href="wishlist.html">Buka Wishlist</a> ' +
+          '<button class="btn ghost" id="logout-btn">Keluar</button></div>' +
+          '<div class="panel"><h2>Riwayat Pesanan</h2>' +
+          (orders.length
+            ? orders
+                .map(
+                  (order) =>
+                    '<div class="line" style="align-items:center"><span>#' +
+                    order.display_id + " • " +
+                    new Date(order.created_at).toLocaleDateString("id-ID") +
+                    "</span><span class=\"strong\">" + P.idr(order.total) + "</span></div>" +
+                    '<div class="muted" style="font-size:.78rem;margin-bottom:8px">Status: ' +
+                    P.escapeHtml(order.status || "-") + "</div>"
+                )
+                .join("")
+            : '<p class="muted">Belum ada pesanan.</p>') +
+          "</div>"
+
+        P.el("#logout-btn").onclick = () => P.logout()
+      })()
+    </script>
+  </body>
+</html>

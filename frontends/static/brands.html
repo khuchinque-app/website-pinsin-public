@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brand — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <div class="crumbs"><a href="index.html">Beranda</a> / Brand</div>
+      <h1 style="color: var(--red-dark)">Brand Kami</h1>
+      <p class="muted">Pilih brand untuk melihat produknya.</p>
+      <div class="grid" id="brands" style="margin-top: 18px">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("Brand")
+        const { brands } = await P.api("/store/brands")
+        const products = await P.listProducts()
+
+        P.el("#brands").innerHTML = brands
+          .map((brand) => {
+            const count = products.filter(
+              (product) => (product.metadata || {}).brand_slug === brand.slug
+            ).length
+            return (
+              '<a class="card" style="padding:18px" href="products.html?brand=' +
+              encodeURIComponent(brand.slug) +
+              '">' +
+              '<div style="height:90px;display:flex;align-items:center;justify-content:center;background:var(--cream);border-radius:8px;font-size:1.4rem;font-weight:900;color:var(--red)">' +
+              P.escapeHtml(brand.name.slice(0, 2).toUpperCase()) +
+              "</div>" +
+              '<h3 style="margin:10px 0 2px">' + P.escapeHtml(brand.name) + "</h3>" +
+              '<div class="muted" style="font-size:.82rem">' +
+              P.escapeHtml(brand.description || "") +
+              "</div>" +
+              '<div class="moq" style="margin-top:6px">' + count + " produk</div></a>"
+            )
+          })
+          .join("")
+      })()
+    </script>
+  </body>
+</html>

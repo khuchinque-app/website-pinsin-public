@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Halaman — PINSIN SNACK</title>
+    <link rel="icon" href="assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <div class="crumbs"><a href="index.html">Beranda</a> / <span id="page-crumb">Halaman</span></div>
+      <div class="panel">
+        <h1 id="page-title" style="color: var(--red-dark); margin-top: 0">Memuat…</h1>
+        <div id="page-body"></div>
+      </div>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("")
+        const slug = new URLSearchParams(location.search).get("slug") || ""
+        const titleNode = P.el("#page-title")
+        const bodyNode = P.el("#page-body")
+
+        if (!slug) {
+          titleNode.textContent = "Halaman tidak ditemukan"
+          bodyNode.innerHTML =
+            '<p>Alamat halaman tidak lengkap. <a href="index.html">Kembali ke beranda</a>.</p>'
+          return
+        }
+
+        try {
+          const { page } = await P.api("/store/pages/" + encodeURIComponent(slug))
+          titleNode.textContent = page.title
+          P.el("#page-crumb").textContent = page.title
+          document.title = page.title + " — PINSIN SNACK"
+          if (page.meta_description) {
+            const meta = document.createElement("meta")
+            meta.name = "description"
+            meta.content = page.meta_description
+            document.head.appendChild(meta)
+          }
+          // body_html is sanitized by the backend before it is stored and again
+          // when it is read, so it is safe to render as HTML here.
+          bodyNode.innerHTML = page.body_html || ""
+        } catch (error) {
+          titleNode.textContent = "Halaman tidak ditemukan"
+          bodyNode.innerHTML =
+            '<p>Halaman ini tidak tersedia atau belum dipublikasikan. <a href="index.html">Kembali ke beranda</a>.</p>'
+        }
+      })()
+    </script>
+  </body>
+</html>

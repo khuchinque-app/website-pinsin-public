@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keranjang — PINSIN SNACK</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <h1>Keranjang</h1>
+      <p class="sub">Harga per box. Ongkir dihitung di langkah berikutnya.</p>
+      <div id="cart"><p class="muted">Memuat…</p></div>
+    </main>
+
+    <script src="config.js"></script>
+    <script src="assets/app.js"></script>
+    <script>
+      ;(async function () {
+        const P = window.Pinsin
+        await P.initPage("Keranjang")
+        P.mountWhatsAppFloat()
+
+        const root = P.el("#cart")
+
+        async function render() {
+          const cart = await P.fetchCart()
+          if (!cart || !cart.items || !cart.items.length) {
+            root.innerHTML =
+              '<div class="panel"><p>Keranjang masih kosong.</p>' +
+              '<a class="btn row" href="index.html">Lihat produk</a></div>'
+            return
+          }
+
+          root.innerHTML =
+            '<div class="panel">' +
+            cart.items
+              .map(
+                (item) =>
+                  '<div class="item">' +
+                  (item.thumbnail
+                    ? '<img class="thumb" src="' + P.escapeHtml(item.thumbnail) + '" alt="" />'
+                    : '<div class="thumb"></div>') +
+                  "<div><div class=\"strong\">" +
+                  P.escapeHtml(item.product_title || item.title) +
+                  '</div><div class="muted" style="font-size:.85rem">' +
+                  P.escapeHtml(item.variant_title || "") +
+                  " • " +
+                  P.idr(item.unit_price) +
+                  " / box</div>" +
+                  '<div class="qty" data-line="' +
+                  item.id +
+                  '"><button data-step="-1">−</button><span>' +
+                  item.quantity +
+                  "</span><button data-step=\"1\">+</button></div></div>" +
+                  '<div class="strong">' +
+                  P.idr(item.total) +
+                  "</div></div>"
+              )
+              .join("") +
+              '<div class="line total"><span>Subtotal</span><span>' +
+              P.idr(cart.subtotal) +
+              "</span></div>" +
+              '<p class="muted" style="font-size:.82rem">Ongkir dan total akhir muncul di halaman checkout.</p>' +
+              '<a class="btn" style="margin-top:8px" href="checkout.html">Lanjut ke checkout</a>' +
+              "</div>"
+
+          root.querySelectorAll(".qty").forEach((node) => {
+            node.querySelectorAll("button").forEach((button) => {
+              button.onclick = async () => {
+                const lineId = node.dataset.line
+                const current = P.el(".qty [data-line='" + lineId + "'] span")
+                const value = Number(current.textContent) + Number(button.dataset.step)
+                try {
+                  await P.updateQuantity(lineId, value)
+                  await render()
+                } catch (error) {
+                  P.toast(error.message, true)
+                }
+              }
+            })
+          })
+        }
+
+        await render()
+      })()
+    </script>
+  </body>
+</html>
