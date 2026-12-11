@@ -28,13 +28,18 @@ const MediaPage = () => {
   const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [alt, setAlt] = useState("")
+  // The assistant opens this screen as /app/media?kategori=Kue%20Kering so the
+  // owner lands on the right category instead of an empty library.
+  const [category, setCategory] = useState(
+    () => new URLSearchParams(window.location.search).get("kategori") || ""
+  )
   const [pending, setPending] = useState<{ url: string; key?: string; file: File } | null>(
     null
   )
 
   const assets = data?.media || []
 
-  const upload = async (file: File, altText: string) => {
+  const upload = async (file: File, altText: string, categoryName: string) => {
     setBusy(true)
     try {
       const uploaded = await uploadImage(file)
@@ -45,6 +50,7 @@ const MediaPage = () => {
         mime_type: file.type,
         size_bytes: file.size,
         alt_text: altText || file.name.replace(/\.[a-z0-9]+$/i, ""),
+        category: categoryName || null,
       })
       toast.success("Foto diunggah.")
       setPending(null)
@@ -87,7 +93,7 @@ const MediaPage = () => {
 
   return (
     <PageShell
-      title="Media / Foto"
+      title="Foto & Media"
       description="Semua foto toko. Unggah sekali, pakai di tema, banner, halaman dan produk."
       actions={
         <Button size="small" isLoading={busy} onClick={() => fileInput.current?.click()}>
@@ -112,6 +118,17 @@ const MediaPage = () => {
         }}
       />
 
+      {category ? (
+        <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle px-4 py-3">
+          <Text size="small" weight="plus">
+            Kategori terpilih: {category}
+          </Text>
+          <Text size="xsmall" className="text-ui-fg-subtle">
+            Foto yang diunggah di sini disimpan untuk kategori ini.
+          </Text>
+        </div>
+      ) : null}
+
       {pending ? (
         <Section title="Foto baru" description={pending.file.name}>
           <div className="flex flex-wrap items-end gap-3">
@@ -132,11 +149,19 @@ const MediaPage = () => {
               <Text size="xsmall" className="text-ui-fg-subtle mt-1">
                 Penting untuk Google dan pembaca layar.
               </Text>
+              <Text size="small" weight="plus" className="mb-1 mt-3">
+                Kategori
+              </Text>
+              <Input
+                value={category}
+                placeholder="Contoh: Kue Kering"
+                onChange={(event) => setCategory(event.target.value)}
+              />
             </div>
             <Button
               size="small"
               isLoading={busy}
-              onClick={() => upload(pending.file, alt)}
+              onClick={() => upload(pending.file, alt, category)}
             >
               Simpan
             </Button>
@@ -208,7 +233,7 @@ const MediaPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Media / Foto",
+  label: "Foto & Media",
   icon: Photo,
   rank: 2,
 })

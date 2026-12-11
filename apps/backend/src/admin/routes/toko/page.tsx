@@ -59,7 +59,7 @@ const TokoPage = () => {
 
   return (
     <PageShell
-      title="Toko Buka / Tutup"
+      title="Status Toko"
       description="Tutup toko saat libur atau kehabisan stok. Katalog tetap terlihat."
       actions={
         <Button size="small" isLoading={busy} onClick={save}>
@@ -103,7 +103,7 @@ const TokoPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Toko Buka/Tutup",
+  label: "Status Toko",
   icon: Storefront,
   rank: 7,
 })

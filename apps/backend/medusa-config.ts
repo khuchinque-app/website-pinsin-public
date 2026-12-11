@@ -1,5 +1,6 @@
 import { loadEnv, defineConfig, Modules } from '@medusajs/framework/utils'
 import path from 'node:path'
+import type { InlineConfig, PluginOption } from 'vite' with { 'resolution-mode': 'import' }
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
@@ -37,6 +38,8 @@ const modules: Record<string, unknown>[] = [
   { resolve: './src/modules/brand' },
   { resolve: './src/modules/wishlist' },
   { resolve: './src/modules/storefront-content' },
+  { resolve: './src/modules/business-profile' },
+  { resolve: './src/modules/b2b-lead' },
 ]
 
 if (useRedis) {
@@ -159,6 +162,27 @@ module.exports = defineConfig({
   admin: {
     disable: process.env.DISABLE_MEDUSA_ADMIN === 'true',
     backendUrl: process.env.MEDUSA_BACKEND_URL,
+    // The core dashboard has no global injection zone, so the assistant bubble
+    // is added to the built index.html by a Vite plugin. This survives every
+    // rebuild and appears on core pages (orders, products, settings/users...).
+    // The script itself lives in apps/backend/static and is served from the
+    // same origin at /static/assistant-bubble.js.
+    vite: (config: InlineConfig): InlineConfig => {
+      const plugin: PluginOption = {
+        name: "pinsin-assistant-bubble",
+        transformIndexHtml(html: string) {
+          if (html.includes("assistant-bubble.js")) {
+            return html
+          }
+          const tag = '<script src="/static/assistant-bubble.js" defer></script>'
+          return html.includes("</body>")
+            ? html.replace("</body>", `${tag}</body>`)
+            : `${html}${tag}`
+        },
+      }
+      config.plugins = [...(config.plugins ?? []), plugin]
+      return config
+    },
   },
   modules: modules as never,
 })

@@ -105,7 +105,7 @@ const RiwayatPage = () => {
 
   return (
     <PageShell
-      title="Beranda & Riwayat Perubahan"
+      title="Ringkasan & Riwayat"
       description="Angka penting hari ini dan catatan semua perubahan."
     >
       <Section title="Ringkasan hari ini">
@@ -226,7 +226,7 @@ const Stat = ({
 )
 
 export const config = defineRouteConfig({
-  label: "Riwayat & Ringkasan",
+  label: "Ringkasan & Riwayat",
   icon: Clock,
   rank: 9,
 })

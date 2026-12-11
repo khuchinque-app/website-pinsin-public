@@ -5,15 +5,25 @@ import type StorefrontContentService from "../../../modules/storefront-content/s
 import { getActorId } from "../../../lib/roles"
 import { recordAudit } from "../../../lib/audit"
 import { sanitizeHtml, sanitizeText } from "../../../lib/sanitize"
+import { scheduleSiteRebuild } from "../../../lib/site-build"
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-/** GET /admin/pages — every page, draft or published, with its body. */
+/**
+ * GET /admin/pages?type=artikel|halaman — every page, draft or published,
+ * with its body. Pusat Edukasi requests type=artikel.
+ */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const service: StorefrontContentService = req.scope.resolve(
     STOREFRONT_CONTENT_MODULE
   )
-  const pages = await service.listContentPages({}, { order: { rank: "ASC" } })
+  const filters: Record<string, unknown> = {}
+  if (req.query.type === "artikel" || req.query.type === "halaman") {
+    filters.page_type = req.query.type
+  }
+  const pages = await service.listContentPages(filters, {
+    order: { rank: "ASC" },
+  })
   res.json({ pages })
 }
 
@@ -52,6 +62,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     meta_description: sanitizeText(body.meta_description, 300),
     is_published: Boolean(body.is_published),
     rank: Number.isFinite(Number(body.rank)) ? Number(body.rank) : 0,
+    page_type: body.page_type === "artikel" ? "artikel" : "halaman",
+    excerpt: sanitizeText(body.excerpt, 400),
+    author_name: sanitizeText(body.author_name, 120),
+    author_role: sanitizeText(body.author_role, 120),
     updated_by: getActorId(req),
   })
 
@@ -64,5 +78,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     ip: req.ip ?? null,
   })
 
+  scheduleSiteRebuild(req.scope.resolve("logger") as never)
   res.status(201).json({ page })
 }

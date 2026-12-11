@@ -56,11 +56,11 @@
               (item) =>
                 '<div class="line"><span>' +
                 P.escapeHtml(item.title) +
-                " × " + item.quantity + "</span><span>" +
+                " × " + item.quantity +                 '</span><span class="amount">' +
                 P.idr(item.total) + "</span></div>"
             )
             .join("") +
-          '<div class="line total"><span>Total yang harus dibayar</span><span>' +
+          '<div class="line total"><span>Total yang harus dibayar</span><span class="amount">' +
           P.idr(payment.amount_due) +
           "</span></div>" +
           (payment.unique_code

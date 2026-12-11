@@ -4,30 +4,34 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
+import {
+  ROLES,
+  areaForAdminPath,
+  can,
+  normalizeRole as normalizePermissionRole,
+  type Role,
+} from "./permissions"
 
 /**
  * Open-source permission layer (Medusa RBAC is Enterprise-only, so we do not use it).
  *
- * The role lives on the admin user itself, in `user.metadata.role`:
- *   - "superadmin" — everything
- *   - "admin"      — operations only
- *   - missing/anything else — treated as "admin" (least privilege)
- *
- * Roles are enforced by the API middleware below, never by hiding UI. The
- * Medusa Admin dashboard will still render some menu items for plain admins;
- * clicking them returns 403 from this layer. See docs/ROLES.md.
+ * The role lives on the admin user itself, in `user.metadata.role`. The full
+ * matrix (superadmin, admin, editor_konten, staf_pesanan, viewer) is in
+ * src/lib/permissions.ts — one file, used by the middleware, the assistant and
+ * the Anggota & Peran screen. Roles are enforced by the API middleware, never
+ * by hiding UI. See docs/ROLES.md.
  */
-export const ADMIN_ROLES = ["superadmin", "admin"] as const
-export type AdminRole = (typeof ADMIN_ROLES)[number]
+export const ADMIN_ROLES = ROLES
+export type AdminRole = Role
 
 export type Actor = {
   id: string | null
   email: string | null
-  role: AdminRole
+  role: Role
 }
 
-export function normalizeRole(value: unknown): AdminRole {
-  return value === "superadmin" ? "superadmin" : "admin"
+export function normalizeRole(value: unknown): Role {
+  return normalizePermissionRole(value)
 }
 
 /**
@@ -93,6 +97,57 @@ export async function requireSuperadmin(
       new MedusaError(
         MedusaError.Types.FORBIDDEN,
         "Akses ditolak: hanya superadmin yang boleh melakukan aksi ini."
+      )
+    )
+  }
+
+  next()
+}
+
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
+
+/**
+ * Enforces the permission matrix for every /admin route that maps to an area.
+ * Routes that map to no area (auth, uploads, the assistant itself) are left to
+ * Medusa's own authentication.
+ */
+export async function enforceAdminArea(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) {
+  const path = (req.originalUrl || req.url || "").split("?")[0]
+  // Every role may read its own profile: the dashboard needs it to render.
+  if (req.method === "GET" && /\/users\/me\/?$/.test(path)) {
+    return next()
+  }
+  const area = areaForAdminPath(path)
+  if (!area) {
+    return next()
+  }
+
+  let actor: Actor | null = null
+  try {
+    actor = await resolveActor(req)
+  } catch {
+    actor = null
+  }
+
+  if (!actor) {
+    return next(
+      new MedusaError(
+        MedusaError.Types.UNAUTHORIZED,
+        "Sesi admin tidak valid. Silakan login ulang."
+      )
+    )
+  }
+
+  const write = WRITE_METHODS.has(req.method.toUpperCase())
+  if (!can(actor.role, area, write)) {
+    return next(
+      new MedusaError(
+        MedusaError.Types.FORBIDDEN,
+        `Akses ditolak: peran Anda tidak boleh ${write ? "mengubah" : "melihat"} bagian ini.`
       )
     )
   }

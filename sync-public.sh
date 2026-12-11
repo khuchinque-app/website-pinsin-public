@@ -70,44 +70,19 @@ git_public() { # git_public <git args...> -- auth against the public repo with t
   trap - EXIT
 }
 
-# Open directory $2 relative to dir_fd $1 (retrying through dentry-cache flapping).
-# Prints the new fd on success, returns 4 on failure.
-openat_retry() {
-  local parent=$1 name=$2 i out=""
-  for i in $(seq 1 60); do
-    out=$(python3 -c "import os,sys
-fd=int(sys.argv[1]); name=sys.argv[2]
-try:
-    print(os.open(name, os.O_RDONLY | os.O_DIRECTORY, dir_fd=fd))
-except OSError:
-    pass" "$parent" "$name")
-    [ -n "$out" ] && { echo "$out"; return 0; }
-    sleep 0.5
-  done
-  return 4
-}
-
-# Walk $1 (an absolute path under /home) from /home down through openat +
-# /proc/self/fd links, so it does not depend on a reliable dentry cache for the
-# full path. Leaves the shell's CWD at the target.
+# Change into $1, retrying briefly for transient filesystem hiccups.
+# Leaves the shell's CWD at the target or exits with a clear error.
 cd_into() {
-  local target=$1
-  if cd -- "$target" 2>/dev/null; then return 0; fi
-  local fd i part
-  fd=$(openat_retry / home) || die "cannot open /home (dentry cache flapping)"
-  cd -- "/proc/self/fd/$fd" || die "cannot use /proc/self/fd/$fd"
-  target=${target#/home}
-  target=${target#/}
-  while [ -n "$target" ]; do
-    part=${target%%/*}
-    case $target in */*) target=${target#"$part"/} ;; *) target= ;; esac
-    fd=$(openat_retry "$fd" "$part") || die "cannot open '$part' on the way to $1"
-    cd -- "/proc/self/fd/$fd" || die "cannot use /proc/self/fd/$fd for '$part'"
+  local target=$1 i
+  for i in $(seq 1 20); do
+    cd -- "$target" 2>/dev/null && return 0
+    sleep 0.2
   done
-  return 0
+  die "cannot cd to $target"
 }
 
 ensure_public_repo() {
+  mkdir -p "$PUBLIC"
   [ -d .git ] || { cd_into "$PUBLIC"; git clone --quiet "$PUBLIC_URL" .; }
   ensure_git_identity
 }
@@ -130,6 +105,7 @@ cmd_to_public() {
   mod=$(git status --porcelain | grep -v '^??' || true)
   [ -z "$mod" ] || die "private repo has modified tracked files - commit them first:
 $mod"
+  mkdir -p "$PUBLIC"
   cd_into "$PUBLIC"
   ensure_public_repo
   [ -z "$(git status --porcelain)" ] \
@@ -150,6 +126,7 @@ $mod"
 }
 
 cmd_to_private() {
+  mkdir -p "$PUBLIC"
   cd_into "$PUBLIC"
   ensure_public_repo
   git pull --ff-only origin main --quiet

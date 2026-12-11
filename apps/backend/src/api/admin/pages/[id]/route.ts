@@ -5,6 +5,7 @@ import type StorefrontContentService from "../../../../modules/storefront-conten
 import { getActorId } from "../../../../lib/roles"
 import { recordAudit } from "../../../../lib/audit"
 import { sanitizeHtml, sanitizeText } from "../../../../lib/sanitize"
+import { scheduleSiteRebuild } from "../../../../lib/site-build"
 
 /** GET /admin/pages/:id — one page with its (raw, sanitized) body. */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -45,6 +46,43 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   if (body.rank !== undefined) {
     patch.rank = Number.isFinite(Number(body.rank)) ? Number(body.rank) : 0
   }
+
+  // --- article fields (Pusat Edukasi) -------------------------------------
+  if (body.page_type !== undefined) {
+    patch.page_type = body.page_type === "artikel" ? "artikel" : "halaman"
+  }
+  if (body.excerpt !== undefined) patch.excerpt = sanitizeText(body.excerpt, 400)
+  if (body.author_name !== undefined) {
+    patch.author_name = sanitizeText(body.author_name, 120)
+  }
+  if (body.author_role !== undefined) {
+    patch.author_role = sanitizeText(body.author_role, 120)
+  }
+  if (body.author_photo_url !== undefined) {
+    patch.author_photo_url = sanitizeText(body.author_photo_url, 500)
+  }
+  if (body.og_image_url !== undefined) {
+    patch.og_image_url = sanitizeText(body.og_image_url, 500)
+  }
+  if (body.canonical_url !== undefined) {
+    patch.canonical_url = sanitizeText(body.canonical_url, 500)
+  }
+  if (body.related_handles !== undefined) {
+    patch.related_handles = Array.isArray(body.related_handles)
+      ? body.related_handles
+          .map((handle) => sanitizeText(handle, 120))
+          .filter(Boolean)
+          .slice(0, 12)
+      : []
+  }
+  if (body.published_at !== undefined) {
+    const date = body.published_at ? new Date(String(body.published_at)) : null
+    patch.published_at = date && !Number.isNaN(date.getTime()) ? date : null
+  }
+  // Publishing an article stamps a real date once.
+  if (patch.is_published === true && !current.published_at && !patch.published_at) {
+    patch.published_at = new Date()
+  }
   patch.updated_by = getActorId(req)
 
   const page = await service.updateContentPages(
@@ -78,6 +116,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     })
   }
 
+  scheduleSiteRebuild(req.scope.resolve("logger") as never)
   res.json({ page })
 }
 
@@ -98,5 +137,6 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
     ip: req.ip ?? null,
   })
 
+  scheduleSiteRebuild(req.scope.resolve("logger") as never)
   res.json({ id: req.params.id, object: "content_page", deleted: true })
 }

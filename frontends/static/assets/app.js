@@ -345,6 +345,7 @@
     percent:
       '<svg viewBox="0 0 24 24"><path d="M18.5 3L3 18.5 4.5 20 20 4.5 18.5 3zM6.5 4A2.5 2.5 0 1 0 9 6.5 2.5 2.5 0 0 0 6.5 4zm11 11a2.5 2.5 0 1 0 2.5 2.5 2.5 2.5 0 0 0-2.5-2.5z"/></svg>',
     box: '<svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L5.7 7.8 12 11.3l6.3-3.5L12 4.3zM5 9.5v6.4l6 3.3v-6.4L5 9.5zm14 0l-6 3.3v6.4l6-3.3V9.5z"/></svg>',
+    home: '<svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v10h-5v-6h-2v6H6V11H3l9-8z"/></svg>',
     whatsapp:
       '<svg viewBox="0 0 32 32"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.1.6 4.1 1.6 5.9L4 29l8.3-1.6c1.7.9 3.6 1.4 5.7 1.4 6.6 0 12-5.4 12-12S22.6 3 16 3zm0 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-4.9 1 1-4.8-.2-.4c-1-1.6-1.5-3.4-1.5-5.3C5 9 9.9 4.9 16 4.9S27 9 27 15s-4.9 10.8-11 10.8zm6-8.1c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.6.1-.1.3-.4.5-.6.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.2-.7-1.7-1-2.3-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1 2.8 1.2 3c.2.2 2 3.2 4.9 4.4.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg>',
   }
@@ -422,8 +423,10 @@
       '<a class="action" href="cart.html">' +
       icons.cart +
       '<span class="label">Keranjang</span><span class="count" id="cart-count">0</span></a>' +
-      "</div></div></div>" +
-      '<nav class="mainnav"><div class="wrap">' +
+      '<button class="nav-toggle" id="nav-toggle" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="mainnav">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>' +
+      "</button></div></div></div>" +
+      '<nav class="mainnav" id="mainnav"><div class="wrap">' +
       categoryLinks
         .map(
           (link) =>
@@ -441,10 +444,81 @@
       (customer
         ? '<a href="#" id="logout-link" style="margin-left:auto">Keluar</a>'
         : "") +
-      "</div></nav>"
+      "</div></nav>" +
+      renderTabbar(customer)
+
+    updateHeaderCounts()
+  }
+
+  /** Sticky bottom shortcuts on phones: Beranda, Produk, Keranjang, Akun. */
+  function renderTabbar(customer) {
+    const file = (location.pathname.split("/").pop() || "index.html").toLowerCase()
+    const activeTab = file === "index.html"
+      ? "home"
+      : ["products.html", "product.html", "brands.html"].includes(file)
+        ? "products"
+        : ["cart.html", "checkout.html", "confirmation.html"].includes(file)
+          ? "cart"
+          : ["account.html", "login.html", "register.html", "wishlist.html"].includes(file)
+            ? "account"
+            : ""
+    const item = (tab, href, icon, label, extra) =>
+      '<a href="' +
+      href +
+      '" class="' +
+      (activeTab === tab ? "active" : "") +
+      '"' +
+      (activeTab === tab ? ' aria-current="page"' : "") +
+      ">" +
+      icon +
+      "<span>" +
+      label +
+      "</span>" +
+      (extra || "") +
+      "</a>"
+    return (
+      '<nav class="tabbar" aria-label="Navigasi cepat">' +
+      item("home", "index.html", icons.home, "Beranda") +
+      item("products", "products.html", icons.box, "Produk") +
+      item(
+        "cart",
+        "cart.html",
+        icons.cart,
+        "Keranjang",
+        '<span class="count" id="tab-cart-count">0</span>'
+      ) +
+      item("account", customer ? "account.html" : "login.html", icons.user, "Akun") +
+      "</nav>"
+    )
 
     const logout = el("#logout-link")
     if (logout) logout.onclick = (event) => { event.preventDefault(); logoutUser() }
+
+    // Mobile menu: the nav is collapsed behind the hamburger below 860px.
+    const navToggle = el("#nav-toggle")
+    const mainnav = el("#mainnav")
+    if (navToggle && mainnav) {
+      const setOpen = (open) => {
+        mainnav.classList.toggle("open", open)
+        navToggle.setAttribute("aria-expanded", open ? "true" : "false")
+        navToggle.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu")
+      }
+      navToggle.onclick = (event) => {
+        event.stopPropagation()
+        setOpen(!mainnav.classList.contains("open"))
+      }
+      mainnav.addEventListener("click", (event) => {
+        if (event.target.closest("a")) setOpen(false)
+      })
+      document.addEventListener("click", (event) => {
+        if (!mainnav.classList.contains("open")) return
+        if (event.target.closest("#mainnav, #nav-toggle")) return
+        setOpen(false)
+      })
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") setOpen(false)
+      })
+    }
 
     updateHeaderCounts()
   }
@@ -491,8 +565,11 @@
   }
 
   function updateHeaderCounts() {
+    const count = String(cartCount(state.cart))
     const cartNode = el("#cart-count")
-    if (cartNode) cartNode.textContent = String(cartCount(state.cart))
+    if (cartNode) cartNode.textContent = count
+    const tabCartNode = el("#tab-cart-count")
+    if (tabCartNode) tabCartNode.textContent = count
     const wishNode = el("#wish-count")
     if (wishNode) wishNode.textContent = String((state.wishlist || []).length)
   }
@@ -524,7 +601,8 @@
         {
           limit: "100",
           region_id: region.id,
-          fields: "*variants.calculated_price,*variants,*categories,metadata,collection",
+          fields:
+            "title,handle,thumbnail,*images,*variants.calculated_price,*variants,*categories,metadata,collection",
         },
         params || {}
       )
@@ -537,7 +615,8 @@
     const region = await getRegion()
     const query = new URLSearchParams({
       region_id: region.id,
-      fields: "*variants.calculated_price,*variants,*categories,metadata,collection",
+      fields:
+        "title,handle,thumbnail,*images,*variants.calculated_price,*variants,*categories,metadata,collection",
     })
     const { products } = await api(
       "/store/products?" + query.toString() + "&handle=" + encodeURIComponent(handleOrId)
@@ -593,7 +672,12 @@
       const qr = qrcode(0, "M")
       qr.addData(text)
       qr.make()
-      target.innerHTML = qr.createImgTag(size || 220, 8)
+      // createImgTag's first argument is the pixel size of one module, not
+      // the final image size, so derive it from the requested width.
+      const requested = size || 220
+      const modules = qr.getModuleCount()
+      const cell = Math.max(2, Math.floor((requested - 16) / modules))
+      target.innerHTML = qr.createImgTag(cell, 8)
     } catch (error) {
       target.textContent = "QR tidak dapat dibuat."
     }

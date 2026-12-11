@@ -62,6 +62,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     file_key: sanitizeText(body.file_key, 300),
     filename: sanitizeText(body.filename, 200),
     alt_text: sanitizeText(body.alt_text, 200),
+    category: sanitizeText(body.category, 60),
     mime_type: mime,
     size_bytes: Number.isFinite(size) ? size : null,
     created_by: getActorId(req),

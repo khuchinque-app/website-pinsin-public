@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { Megaphone } from "../../components/icons"
-import { Button, Input, Text, toast } from "@medusajs/ui"
+import { Alert, Button, Input, Text, toast } from "@medusajs/ui"
 import {
   EmptyNote,
   ErrorNote,
@@ -29,6 +29,68 @@ type Slide = {
 }
 
 type Announcement = { id: string; text: string; icon: string | null; rank: number; is_active: boolean }
+
+const BANNER_RATIO = 1920 / 560 // 3,43:1 — same box as the live storefront hero
+
+/** Shows the uploaded artwork in the exact box the shop uses, and warns
+ * (without blocking) when the ratio is far off or the file is heavy. */
+const BannerPreview = ({ url }: { url: string }) => {
+  const [ratio, setRatio] = useState<number | null>(null)
+  const [size, setSize] = useState<number | null>(null)
+
+  useEffect(() => {
+    setRatio(null)
+    setSize(null)
+    if (!url) return
+    let cancelled = false
+    fetch(url, { method: "HEAD" })
+      .then((response) => {
+        const bytes = Number(response.headers.get("content-length"))
+        if (!cancelled && bytes) setSize(bytes)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [url])
+
+  if (!url) return null
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        className="relative w-full overflow-hidden rounded border border-ui-border-base bg-ui-bg-subtle"
+        style={{ aspectRatio: "1920 / 560" }}
+      >
+        <img
+          src={url}
+          alt="Pratinjau banner"
+          className="h-full w-full object-cover"
+          onLoad={(event) =>
+            setRatio(
+              event.currentTarget.naturalWidth / event.currentTarget.naturalHeight
+            )
+          }
+        />
+      </div>
+      <Text size="xsmall" className="text-ui-fg-subtle">
+        Pratinjau memakai kotak yang sama dengan toko (1920 x 560 px, rasio 3,43:1).
+      </Text>
+      {ratio && Math.abs(ratio - BANNER_RATIO) > 0.35 ? (
+        <Alert variant="warning">
+          Rasio gambar {ratio.toFixed(2)}:1, disarankan 3,43:1. Gambar akan dipotong
+          (object-fit: cover) di toko.
+        </Alert>
+      ) : null}
+      {size && size > 800 * 1024 ? (
+        <Alert variant="warning">
+          Ukuran file {(size / 1024).toFixed(0)} KB. Disarankan di bawah 800 KB agar
+          halaman depan tetap cepat.
+        </Alert>
+      ) : null}
+    </div>
+  )
+}
 
 type Settings = {
   promo_title: string | null
@@ -136,7 +198,7 @@ const BannerPage = () => {
 
   return (
     <PageShell
-      title="Banner Beranda"
+      title="Banner Utama"
       description="Slide besar di halaman depan dan kotak promo merah di bawahnya."
       actions={
         <Button size="small" variant="secondary" isLoading={busy} onClick={addSlide}>
@@ -144,7 +206,7 @@ const BannerPage = () => {
         </Button>
       }
     >
-      <Section title="Slide banner" description="Urutan 0 tampil paling depan.">
+      <Section title="Slide banner" description="Urutan 0 tampil paling depan. Teks di bawah opsional: kosongkan jika judul dan tulisan sudah ada di gambar.">
         {slides.length === 0 ? <EmptyNote>Belum ada banner.</EmptyNote> : null}
         {slides.map((slide, index) => (
           <div
@@ -214,7 +276,9 @@ const BannerPage = () => {
               label="Gambar banner"
               value={slide.image_url || ""}
               onChange={(value) => setSlide(index, { image_url: value })}
+              hint="Desktop 1920 x 560 px (rasio 3,43:1). Teks di bawah opsional — kosongkan jika tulisan sudah ada di gambar."
             />
+            <BannerPreview url={slide.image_url || ""} />
             <div className="flex gap-2">
               <Button size="small" isLoading={busy} onClick={() => saveSlide(slide)}>
                 Simpan banner
@@ -294,7 +358,7 @@ const BannerPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Banner Beranda",
+  label: "Banner Utama",
   icon: Megaphone,
   rank: 3,
 })

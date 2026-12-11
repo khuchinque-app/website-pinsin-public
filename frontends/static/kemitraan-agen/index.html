@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kemitraan Agen &amp; Reseller — Pinsin Snack</title>
+    <meta name="description" content="Menjadi reseller, agen, atau distributor Pinsin Snack: alur pendaftaran, daftar harga grosir, dan simulasi margin." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://pinsin.io/kemitraan-agen/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PINSIN SNACK" />
+    <meta property="og:title" content="Kemitraan Agen &amp; Reseller — Pinsin Snack" />
+    <meta property="og:description" content="Menjadi reseller, agen, atau distributor Pinsin Snack: alur pendaftaran, daftar harga grosir, dan simulasi margin." />
+    <meta property="og:url" content="https://pinsin.io/kemitraan-agen/" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" href="/assets/logo-pinsin.jpg" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <base href="/" />
+
+
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Beranda","item":"https://pinsin.io/"},{"@type":"ListItem","position":2,"name":"Kemitraan Agen","item":"https://pinsin.io/kemitraan-agen/"}]}</script>
+  </head>
+  <body>
+    <header id="site-header"></header>
+    <main class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Beranda</a> / <span aria-current="page">Kemitraan Agen</span></nav>
+      <div class="section-head"><h1>Kemitraan Reseller, Agen &amp; Grosir</h1></div>
+      <p>Pinsin Snack melayani pembelian eceran dan grosir. Mitra yang disetujui mendapat daftar harga sesuai kelompok pelanggannya: Retail, Reseller, atau Grosir. Besaran harga mengikuti daftar harga resmi yang berlaku pada saat pesanan.</p>
+      <section class="section">
+        <h2>Cara menjadi mitra</h2>
+        <ol>
+          <li>Isi formulir kemitraan di bawah.</li>
+          <li>Tim kami menghubungi Anda melalui WhatsApp.</li>
+          <li>Daftar harga grosir dikirim lewat tautan pribadi setelah data diverifikasi.</li>
+        </ol>
+      </section>
+      <section class="section">
+        <h2>Simulasi margin</h2>
+        <p class="muted">Hitung sendiri memakai harga beli dan harga jual Anda. Tidak ada harga rahasia yang ditampilkan di sini.</p>
+        <div class="sim">
+          <label>Harga beli per box (Rp)<input id="sim-buy" type="number" min="0" inputmode="numeric" /></label>
+          <label>Harga jual per box (Rp)<input id="sim-sell" type="number" min="0" inputmode="numeric" /></label>
+          <label>Terjual per bulan (box)<input id="sim-qty" type="number" min="0" inputmode="numeric" /></label>
+          <div class="sim-result" id="sim-result">Margin: —</div>
+        </div>
+      </section>
+      <section class="section" id="form">
+        <h2>Ajukan kemitraan / unduh daftar harga</h2>
+        <form id="lead-form" class="lead-form" novalidate>
+          <div class="row-2">
+            <label>Nama <span aria-hidden="true">*</span><input name="name" required maxlength="120" /></label>
+            <label>Toko / perusahaan<input name="company_name" maxlength="160" /></label>
+            <label>Kota<input name="city" maxlength="80" /></label>
+            <label>Provinsi<input name="province" maxlength="80" /></label>
+            <label>Jenis pembeli
+              <select name="buyer_type">
+                <option value="reseller">Reseller</option>
+                <option value="agen">Agen</option>
+                <option value="distributor">Distributor</option>
+                <option value="korporat">Korporat</option>
+                <option value="lainnya">Lainnya</option>
+              </select>
+            </label>
+            <label>Perkiraan volume per bulan<input name="est_volume" maxlength="120" placeholder="Contoh: 50 box" /></label>
+            <label>WhatsApp <span aria-hidden="true">*</span><input name="whatsapp" required inputmode="tel" placeholder="08123456789" /></label>
+            <label>Email (opsional)<input name="email" type="email" maxlength="160" /></label>
+          </div>
+          <label>Pesan<textarea name="message" rows="3" maxlength="2000"></textarea></label>
+          <label class="consent"><input type="checkbox" name="consent" required /> Saya setuju data ini diproses oleh Pinsin Snack untuk menindaklanjuti permintaan kemitraan, sesuai <a href="/halaman/kebijakan-privasi/">Kebijakan Privasi</a>.</label>
+          <div class="hidden" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <div class="actions"><button class="btn" type="submit">Kirim &amp; dapatkan daftar harga</button></div>
+          <div id="lead-result" class="note hidden" role="status"></div>
+        </form>
+        <p><a class="btn secondary" href="https://wa.me/6282115158383?text=Halo%20Pinsin%20Snack%2C%20saya%20ingin%20bertanya%20tentang%20kemitraan%20reseller%2Fagen." rel="noopener">Tanya via WhatsApp</a></p>
+      </section>
+      <script>
+        (function () {
+          var buy = document.getElementById("sim-buy")
+          var sell = document.getElementById("sim-sell")
+          var qty = document.getElementById("sim-qty")
+          var out = document.getElementById("sim-result")
+          function money(value) { return "Rp " + Math.round(value || 0).toLocaleString("id-ID") }
+          function update() {
+            var b = Number(buy.value || 0), s = Number(sell.value || 0), q = Number(qty.value || 0)
+            if (!b || !s) { out.textContent = "Margin: —"; return }
+            var margin = ((s - b) / b) * 100
+            out.innerHTML = "Margin: <strong>" + margin.toFixed(1) + "%</strong> · Laba per box: <strong>" +
+              money(s - b) + "</strong> · Laba per bulan: <strong>" + money((s - b) * q) + "</strong>"
+          }
+          ;[buy, sell, qty].forEach(function (node) { node.addEventListener("input", update) })
+
+          var form = document.getElementById("lead-form")
+          var result = document.getElementById("lead-result")
+          form.addEventListener("submit", function (event) {
+            event.preventDefault()
+            var data = new FormData(form)
+            var payload = {}
+            data.forEach(function (value, key) { payload[key] = value })
+            payload.consent = data.get("consent") === "on"
+            var params = new URLSearchParams(location.search)
+            payload.source_page = location.pathname
+            payload.utm_source = params.get("utm_source") || ""
+            payload.utm_medium = params.get("utm_medium") || ""
+            payload.utm_campaign = params.get("utm_campaign") || ""
+            result.classList.remove("hidden")
+            result.textContent = "Mengirim..."
+            fetch((window.STORE_CONFIG && window.STORE_CONFIG.API_URL ? window.STORE_CONFIG.API_URL : "/api") + "/store/b2b-leads", {
+              method: "POST",
+              headers: { "content-type": "application/json", "x-publishable-api-key": (window.STORE_CONFIG || {}).PUBLISHABLE_KEY || "" },
+              body: JSON.stringify(payload),
+            }).then(function (response) {
+              return response.json().then(function (json) { return { ok: response.ok, json: json } })
+            }).then(function (response) {
+              if (!response.ok) {
+                result.textContent = response.json.message || "Gagal mengirim formulir."
+                return
+              }
+              var parts = [response.json.message || "Terima kasih."]
+              if (response.json.price_list_url) {
+                parts.push('<a class="btn" href="' + response.json.price_list_url + '">Unduh daftar harga</a>')
+              }
+              if (response.json.whatsapp_url) {
+                parts.push('<a class="btn secondary" href="' + response.json.whatsapp_url + '" rel="noopener">Buka WhatsApp</a>')
+              }
+              result.innerHTML = parts.join(" ")
+              form.reset()
+            }).catch(function () {
+              result.textContent = "Terjadi kesalahan. Silakan coba lagi atau hubungi WhatsApp."
+            })
+          })
+        })()
+      </script>
+    </main>
+    <footer id="site-footer" class="site"></footer>
+    <script src="/config.js"></script>
+    <script src="/assets/app.js"></script>
+    <script>
+      if (window.Pinsin) {
+        window.Pinsin.initPage("Grosir & Agen").catch(function () {})
+      }
+    </script>
+  </body>
+</html>

@@ -11,6 +11,9 @@ const MediaAsset = model.define("media_asset", {
   file_key: model.text().nullable(),
   filename: model.text().nullable(),
   alt_text: model.text().nullable(),
+  /** Shop category this photo belongs to (e.g. "Kue Kering"), set from the
+   * assistant's ?kategori= link or by hand. Nullable: older rows have none. */
+  category: model.text().nullable(),
   mime_type: model.text().nullable(),
   size_bytes: model.number().nullable(),
   created_by: model.text().nullable(),

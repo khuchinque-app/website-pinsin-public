@@ -231,3 +231,7 @@ claude mcp add --transport http medusa-cloud https://cloud.medusajs.com/mcp # or
 - `.env` / `.env.local` — never commit, print, or copy secret values out of them. Edit `.env.template` instead when documenting a new variable.
 - Existing migrations in `src/modules/*/migrations/` — add a new migration rather than rewriting one that may already have run.
 - Don't run destructive DB commands (drops, resets) against the user's database without explicit confirmation.
+
+## Rule: one folder for this website
+
+All website files live in `/home/khuchinque/project/website-pinsin`. Never create, edit, build or run website files directly in `/home/khuchinque/project` (system files such as `/etc/systemd`, `/etc/nginx`, cron/timer units, and Hermes's own configuration are the only exceptions; their locations are documented in `docs/`).

@@ -84,7 +84,7 @@ const TampilanPage = () => {
 
   return (
     <PageShell
-      title="Tampilan & Tema"
+      title="Tampilan Toko"
       description="Logo, warna, huruf dan bentuk tombol. Perubahan langsung tampil di toko."
       actions={
         <Button size="small" isLoading={saving} onClick={save}>
@@ -254,7 +254,7 @@ const TampilanPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Tampilan & Tema",
+  label: "Tampilan Toko",
   icon: PaintBrush,
   rank: 1,
 })

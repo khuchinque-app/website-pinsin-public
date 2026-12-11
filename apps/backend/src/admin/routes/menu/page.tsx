@@ -207,7 +207,7 @@ const MenuPage = () => {
 
   return (
     <PageShell
-      title="Menu & Footer"
+      title="Menu Website"
       description="Tautan di bawah logo (menu) dan di kaki halaman (footer)."
     >
       <Section title="Menu navigasi (header)">
@@ -274,7 +274,7 @@ const MenuPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Menu & Footer",
+  label: "Menu Website",
   icon: BarsThree,
   rank: 4,
 })

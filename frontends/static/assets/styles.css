@@ -22,18 +22,45 @@
 
 * { box-sizing: border-box; }
 
+html { -webkit-text-size-adjust: 100%; }
+
 body {
   margin: 0;
   font-family: var(--font-body);
   background: var(--cream);
   color: var(--ink);
   line-height: 1.5;
+  overflow-x: hidden;
 }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; display: block; }
 button { font: inherit; }
 
 .wrap { width: min(1200px, 100%); margin: 0 auto; padding: 0 16px; }
+
+/* page headings used by the content pages (cart, checkout, account, ...) */
+main > h1 {
+  font-size: clamp(1.4rem, 5vw, 1.9rem);
+  line-height: 1.2;
+  color: var(--red-dark);
+  margin: 18px 0 6px;
+}
+main > .sub, .panel > .sub { color: var(--muted); margin: 0 0 14px; }
+
+/* ---------------------------- mobile menu ------------------------------- */
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.nav-toggle svg { width: 24px; height: 24px; fill: var(--red); stroke: none; }
 
 /* Store open/closed sign (admin → toko) */
 .store-closed {
@@ -152,12 +179,22 @@ button { font: inherit; }
 .mainnav a.active:hover { color: #fff; }
 
 /* -------------------------------- hero ---------------------------------- */
+/* Full-bleed banner: no container, no side margin, no radius, no shadow.
+   Header, nav and category strip stay inside .wrap; only the hero breaks out. */
 .hero {
   position: relative;
-  background: linear-gradient(100deg, #f6e7d2 0%, #fbf1e3 45%, #f3dfc3 100%);
+  width: 100%;
+  background: #f6e7d2;
   overflow: hidden;
 }
-.hero .slides { position: relative; min-height: 360px; }
+.hero.hidden { display: none; }
+.hero-slider {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #f6e7d2;
+}
+.hero .slides { position: relative; width: 100%; }
 .hero .slide {
   position: absolute;
   inset: 0;
@@ -167,10 +204,34 @@ button { font: inherit; }
   gap: 20px;
   opacity: 0;
   transition: opacity 0.5s ease;
-  padding: 34px 0;
   pointer-events: none;
 }
 .hero .slide.active { opacity: 1; position: relative; pointer-events: auto; }
+/* Artwork slide: the uploaded banner already contains the headline, so the
+   picture bleeds edge to edge and no text overlay is drawn on top of it. */
+.hero .slide.hero-image {
+  display: block;
+  aspect-ratio: 1920 / 560; /* 3,43:1 — reference mockup */
+  background: #f6e7d2;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero .slide.hero-image { min-height: 220px; }
+}
+@media (max-width: 767px) {
+  /* Keep the source 16:9 ratio so the text baked into the banner is not
+     cropped away on phones. */
+  .hero .slide.hero-image { aspect-ratio: 16 / 9; }
+}
+.hero .hero-link { display: block; width: 100%; height: 100%; }
+.hero .hero-link img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.hero .hero-copy { width: min(1200px, 100%); margin: 0 auto; padding: 34px 16px; }
 .hero .eyebrow { color: var(--red); font-weight: 800; letter-spacing: 0.08em; font-size: 0.8rem; }
 .hero h1 {
   margin: 6px 0 10px;
@@ -210,12 +271,58 @@ button { font: inherit; }
   overflow: hidden;
 }
 .hero .visual img { width: 100%; height: 100%; object-fit: cover; }
-.hero .dots { display: flex; justify-content: center; gap: 8px; padding-bottom: 16px; }
-.hero .dots button {
-  width: 9px; height: 9px; border-radius: 50%;
-  border: 0; background: #d7bd9d; cursor: pointer;
+.hero .dots {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
 }
-.hero .dots button.active { background: var(--red); width: 22px; border-radius: 999px; }
+.hero .dots button {
+  width: 9px; height: 9px; border-radius: 999px;
+  border: 0; padding: 0; background: rgba(255, 255, 255, 0.72); cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.hero .dots button.active { background: var(--red); width: 22px; }
+/* Arrows exist only on hover on desktop; touch devices never see them. */
+.hero .arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--red-dark);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.hero .arrow.prev { left: 14px; }
+.hero .arrow.next { right: 14px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
+  .hero-slider:hover .arrow { display: flex; }
+}
+.hero-slider.single .dots,
+.hero-slider.single .arrow { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .hero .slide { transition: none; }
+  .hero .dots button { transition: none; }
+}
 
 /* ------------------------------ buttons --------------------------------- */
 .btn {
@@ -255,7 +362,9 @@ button { font: inherit; }
   grid-template-columns: repeat(2, 1fr);
   gap: 14px;
   padding: 16px;
-  margin-top: -26px;
+  /* The hero is now a full-width banner; overlapping it would cover the
+     badges printed on the artwork. */
+  margin-top: 14px;
   position: relative;
   z-index: 2;
   box-shadow: var(--shadow);
@@ -270,36 +379,75 @@ button { font: inherit; }
 }
 .trust svg { width: 18px; height: 18px; fill: currentColor; }
 
-/* category strip */
-.cat-strip {
+/* category grid */
+.cat-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
+  /* Fills the row whatever the catalogue holds: 7 cards match the reference,
+     fewer categories simply get wider cards instead of empty holes. */
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
 }
-@media (min-width: 900px) { .cat-strip { grid-template-columns: repeat(7, 1fr); } }
-.cat-strip .cat {
+@media (max-width: 420px) { .cat-grid { grid-template-columns: repeat(2, 1fr); } }
+.cat-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 8px 4px;
-  border-radius: 10px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  gap: 10px;
+  padding: 14px 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
   text-align: center;
+  color: var(--ink);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
-.cat-strip .cat:hover { background: var(--cream); }
-.cat-strip .thumb {
-  width: 64px; height: 64px; border-radius: 50%;
-  background: var(--cream); border: 1px solid var(--line);
-  object-fit: cover;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1.4rem;
+.cat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--gold-soft);
+  box-shadow: 0 10px 24px rgba(138, 21, 21, 0.1);
+  color: var(--red-dark);
 }
+.cat-card .thumb {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--cream);
+  border: 1px solid var(--gold-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.9rem;
+}
+.cat-card .thumb img { width: 100%; height: 100%; object-fit: cover; font-size: 0; color: transparent; }
+.cat-card .name { line-height: 1.25; }
+/* promo card occupies one slot of the grid, like the reference design */
+.cat-card.promo {
+  justify-content: center;
+  gap: 4px;
+  background: linear-gradient(150deg, #8a1515, #a92424 60%, #7d1010);
+  border-color: #7d1010;
+  color: #fff;
+  padding: 16px 12px;
+}
+.cat-card.promo:hover { color: #fff; }
+.cat-card.promo .perc {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--gold-soft);
+}
+.cat-card.promo .name { font-size: 0.95rem; font-weight: 800; }
+.cat-card.promo .sub { font-size: 0.72rem; font-weight: 500; opacity: 0.9; line-height: 1.3; }
 
 .promo-card {
   background: linear-gradient(110deg, #8a1515, #a92424);
@@ -391,6 +539,7 @@ button { font: inherit; }
 @media (min-width: 640px) { .row-2 { grid-template-columns: 1fr 1fr; } }
 
 .line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.line .amount { white-space: nowrap; text-align: right; }
 .line.total { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 12px; font-size: 1.1rem; font-weight: 800; color: var(--red-dark); }
 
 .item { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -418,7 +567,7 @@ button { font: inherit; }
 
 /* QR / payment */
 .qr { text-align: center; }
-.qr img, .qr canvas { margin: 0 auto; border-radius: 8px; max-width: 240px; }
+.qr img, .qr canvas { margin: 0 auto; border-radius: 8px; max-width: 240px; height: auto; }
 .qr .caption { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
 .copy-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -430,7 +579,10 @@ button { font: inherit; }
 
 /* floating WhatsApp */
 .wa-float {
-  position: fixed; right: 16px; bottom: 16px; z-index: 40;
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 40;
   width: 54px; height: 54px; border-radius: 50%;
   background: #25d366; color: #fff;
   display: flex; align-items: center; justify-content: center;
@@ -455,12 +607,236 @@ footer.site .bottom { border-top: 1px solid rgba(255,255,255,0.15); margin-top: 
 @keyframes shimmer { 0% { background-position: -200px 0; } 100% { background-position: 200px 0; } }
 
 @media (max-width: 860px) {
-  .site-header .wrap { grid-template-columns: auto 1fr; }
-  .search { grid-column: 1 / -1; max-width: none; }
+  .site-header .wrap { grid-template-columns: auto 1fr; grid-template-rows: auto auto; }
+  .search { grid-row: 2; grid-column: 1 / -1; max-width: none; }
+  .logo { grid-row: 1; grid-column: 1; }
   .logo img { width: 150px; }
-  .actions { gap: 14px; }
+  /* Keep the action icons on the logo row, above the full-width search. */
+  .actions { grid-row: 1; grid-column: 2; justify-self: end; gap: 14px; }
   .action span.label { display: none; }
   .hero .slide { grid-template-columns: 1fr; min-height: 0; }
   .hero .visual { display: none; }
-  .hero .slides { min-height: 300px; }
+  .hero .slides { min-height: 0; }
+  .hero .hero-copy { padding: 26px 16px; }
+  .hero .hero-link img { min-height: 180px; }
+  .cat-card .thumb { width: 68px; height: 68px; font-size: 1.5rem; }
 }
+
+/* ==========================  MOBILE / TOUCH  ============================= */
+
+/* Collapsible navigation behind the hamburger on phones and small tablets. */
+@media (max-width: 859px) {
+  .nav-toggle { display: inline-flex; }
+
+  .mainnav { display: none; border-bottom: 1px solid var(--line); }
+  .mainnav.open { display: block; }
+  .mainnav .wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 12px 10px;
+    overflow: visible;
+  }
+  .mainnav a {
+    padding: 14px 12px;
+    border-radius: 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: 1rem;
+  }
+  .mainnav a:last-child { border-bottom: 0; }
+  .mainnav a.active { border-radius: 8px; }
+  .mainnav #logout-link { margin-left: 0 !important; }
+
+  /* 16px inputs stop iOS Safari from zooming the page on focus. */
+  .search input,
+  .field input,
+  .field select,
+  .field textarea,
+  .toolbar select,
+  .toolbar input { font-size: 16px; }
+
+  .search input { padding: 12px 14px; }
+  .field input, .field select, .field textarea { padding: 12px; }
+
+  /* Comfortable tap targets (>= 44px). */
+  .action { min-width: 44px; min-height: 44px; justify-content: center; }
+  .chip { padding: 9px 14px; }
+  .qty button { width: 38px; height: 38px; font-size: 1rem; }
+  .copy-row button { padding: 8px 14px; min-height: 38px; }
+  .btn.sm { padding: 10px 14px; }
+  .hero .arrow { display: none !important; }
+
+  main > h1 { margin-top: 14px; }
+  .section { padding: 20px 0; }
+  .section-head h2 { font-size: 1.15rem; }
+  .crumbs { margin: 12px 0; }
+}
+
+@media (max-width: 560px) {
+  .wrap { padding: 0 12px; }
+  .topbar .wrap { gap: 10px; }
+  .topbar .item + .item::before { margin-right: 8px; }
+  .topbar .item:nth-child(n + 2) { display: none; }
+  .topbar .wrap { overflow: hidden; }
+
+  .logo img { width: 132px; }
+  .site-header .wrap { gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .actions { gap: 6px; }
+  .action { min-width: 40px; min-height: 40px; }
+  .nav-toggle { width: 40px; height: 40px; }
+
+  .hero .slide.hero-image { aspect-ratio: 16 / 9; }
+  .hero .hero-copy { padding: 22px 12px; }
+  .hero .hero-cta .btn { flex: 1; }
+
+  .trust { grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+  .trust .item { font-size: 0.78rem; gap: 8px; }
+
+  .cat-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .cat-card { padding: 12px 6px; }
+
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .card .body { padding: 9px 10px 12px; }
+  .card h3 { font-size: 0.82rem; }
+  .card .price { font-size: 0.92rem; }
+  .card .add .btn { padding: 9px 10px; font-size: 0.8rem; }
+
+  /* Cart / wishlist rows: image + text, price on its own line. */
+  .item { grid-template-columns: 58px 1fr; gap: 10px; align-items: start; }
+  .item .thumb { width: 58px; height: 58px; }
+  .item > :last-child { grid-column: 2; justify-self: start; }
+
+  .toolbar { gap: 8px; }
+  .toolbar select, .toolbar input { width: 100%; }
+
+  .panel { padding: 14px; border-radius: 10px; }
+  .panel h2 { font-size: 1.02rem; }
+  .line { gap: 8px; }
+
+  .steps { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .steps span { white-space: nowrap; }
+
+  .copy-row { flex-wrap: wrap; }
+  .copy-row .val { word-break: break-word; }
+  .opt { flex-wrap: wrap; }
+
+  .product-top { gap: 14px; }
+  .product-info h1 { font-size: 1.3rem; }
+  .price-lg { font-size: 1.4rem; }
+  .qr img, .qr canvas { max-width: 100%; }
+
+  .btn { padding: 12px 16px; }
+  .product-info > div > .btn,
+  form:not(.search) .btn { width: 100%; }
+
+  footer.site { padding: 22px 0 16px; }
+  footer.site .bottom { flex-direction: column; gap: 4px; }
+
+  .wa-float { width: 50px; height: 50px; }
+  .wa-float svg { width: 27px; height: 27px; }
+}
+
+/* Sticky bottom shortcuts (phones and small tablets only). */
+.tabbar { display: none; }
+@media (max-width: 859px) {
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: #fff;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -2px 12px rgba(90, 30, 20, 0.1);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 4px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tabbar a.active { color: var(--red); }
+  .tabbar svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+  .tabbar .count {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 4px);
+    background: var(--red);
+    color: #fff;
+    border-radius: 999px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+  }
+  /* Keep the last content clear of the fixed bar. Cart, checkout and
+     confirmation have no footer, so pad their main area instead. */
+  footer.site { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+  footer.site .bottom { padding-right: 58px; }
+  body:not(:has(footer.site)) main { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .wa-float { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 360px) {
+  .logo img { width: 112px; }
+  .grid { grid-template-columns: 1fr; }
+  .card h3 { min-height: 0; }
+  .tabbar a { font-size: 10px; }
+}
+
+/* --------------------------------------------------------------------------
+   Static pre-rendered pages (katalog-grosir, kemitraan-agen, pusat-edukasi).
+   Everything below is plain CSS on top of the existing theme variables.
+   -------------------------------------------------------------------------- */
+
+.section h1 { font-size: clamp(1.5rem, 3vw, 2rem); color: var(--red-dark); margin: 0; }
+.hero-copy { padding: 26px 0 6px; }
+.hero-copy .eyebrow { color: var(--gold-soft); font-weight: 800; letter-spacing: 0.08em; }
+.hero-copy h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 4px 0 6px; color: var(--red-dark); }
+.hero-copy .lead { color: var(--muted); margin: 0 0 14px; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.spec-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.spec-table th, .spec-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 0.88rem; vertical-align: top; }
+.spec-table tr:last-child th, .spec-table tr:last-child td { border-bottom: 0; }
+.spec-table th { width: 38%; color: var(--muted); font-weight: 600; background: var(--cream); }
+
+.cta-band { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.cta-band h2 { margin-top: 0; }
+
+.article-body { max-width: 760px; line-height: 1.75; }
+.article-body h1 { color: var(--red-dark); }
+.article-body h2 { margin-top: 28px; }
+.article-body .summary { font-size: 1.05rem; color: var(--muted); border-left: 3px solid var(--gold-soft); padding-left: 14px; }
+.article-body a { color: var(--red); }
+.article-body table { width: 100%; border-collapse: collapse; }
+.article-body th, .article-body td { border: 1px solid var(--line); padding: 8px 10px; }
+
+.author-box { display: flex; gap: 12px; align-items: center; margin: 26px 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; max-width: 760px; }
+.author-box img { border-radius: 50%; object-fit: cover; }
+.author-box span { color: var(--muted); font-size: 0.85rem; }
+
+.lead-form { display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
+.lead-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.lead-form input, .lead-form select, .lead-form textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; width: 100%; }
+.lead-form .consent { flex-direction: row; align-items: flex-start; gap: 8px; font-weight: 500; }
+.lead-form .consent input { width: auto; margin-top: 3px; }
+.lead-form .hidden { display: none; }
+
+.sim { display: grid; gap: 10px; max-width: 640px; }
+.sim label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.sim input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.sim-result { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; font-size: 0.95rem; }
+
+.product-info .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.product-info .description { margin-top: 14px; color: var(--muted); }

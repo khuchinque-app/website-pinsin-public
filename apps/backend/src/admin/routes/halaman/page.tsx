@@ -65,7 +65,7 @@ const HalamanPage = () => {
 
   return (
     <PageShell
-      title="Halaman"
+      title="Halaman Info"
       description="Halaman teks toko: tentang kami, FAQ, pengiriman, syarat, privasi, reseller."
     >
       <div className="grid gap-3 sm:grid-cols-2">
@@ -157,7 +157,7 @@ const HalamanPage = () => {
 }
 
 export const config = defineRouteConfig({
-  label: "Halaman",
+  label: "Halaman Info",
   icon: DocumentText,
   rank: 5,
 })

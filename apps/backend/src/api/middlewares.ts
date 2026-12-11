@@ -12,8 +12,8 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from "@medusajs/framework/utils"
-import { rateLimit } from "express-rate-limit"
-import { requireSuperadmin } from "../lib/roles"
+import { ipKeyGenerator, rateLimit } from "express-rate-limit"
+import { enforceAdminArea, requireSuperadmin } from "../lib/roles"
 
 /* -------------------------------------------------------------------------- */
 /* Open-source permission layer                                               */
@@ -32,6 +32,7 @@ const superadminOnlyMatchers = [
   "/admin/rbac*",
   "/admin/audit-trail*",
   "/admin/payment-instructions*",
+  "/admin/business-profile*",
 ]
 
 /**
@@ -90,6 +91,44 @@ const customerAuthLimiter = rateLimit({
     type: "too_many_requests",
     message:
       "Terlalu banyak percobaan. Mohon tunggu 15 menit lalu coba lagi.",
+  },
+})
+
+/**
+ * The admin assistant: 20 messages per minute per staff member. Keyed by the
+ * authenticated user, not the IP, so one busy office does not starve another.
+ */
+const assistantLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const actorId = (req as MedusaRequest & { auth_context?: { actor_id?: string } })
+      .auth_context?.actor_id
+    // The helper normalises IPv6 addresses; a raw `req.ip` fallback makes
+    // express-rate-limit refuse the key generator on startup.
+    return actorId || ipKeyGenerator(req.ip ?? "")
+  },
+  message: {
+    type: "too_many_requests",
+    message: "Terlalu banyak pesan. Mohon tunggu satu menit.",
+  },
+})
+
+/**
+ * Public B2B lead form: 5 submissions per 10 minutes per IP. Whitelisted
+ * business enquiries are not blocked by this; it stops form spam only.
+ */
+const b2bLeadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    type: "too_many_requests",
+    message:
+      "Terlalu banyak pengiriman formulir. Mohon tunggu 10 menit atau hubungi kami via WhatsApp.",
   },
 })
 
@@ -276,7 +315,30 @@ export default defineMiddlewares({
       middlewares: [requireSuperadmin],
     })),
 
+    // --- role matrix for every /admin route --------------------------------
+    {
+      matcher: "/admin/*",
+      middlewares: [enforceAdminArea],
+    },
+
     // --- abuse protection ----------------------------------------------------
+    {
+      // A shrunk screenshot is still a few hundred KB of base64; the default
+      // 100 KB JSON limit would reject every image attachment.
+      matcher: "/admin/assistant/media",
+      method: ["POST"],
+      bodyParser: { sizeLimit: "9mb" },
+    },
+    {
+      matcher: "/admin/assistant/chat",
+      method: ["POST"],
+      middlewares: [assistantLimiter],
+    },
+    {
+      matcher: "/admin/assistant/media",
+      method: ["POST"],
+      middlewares: [assistantLimiter],
+    },
     {
       matcher: "/auth/user/emailpass*",
       method: ["POST"],
@@ -297,6 +359,11 @@ export default defineMiddlewares({
     {
       matcher: "/store/wishlist*",
       middlewares: [authenticate("customer", ["session", "bearer"])],
+    },
+    {
+      matcher: "/store/b2b-leads",
+      method: ["POST"],
+      middlewares: [b2bLeadLimiter],
     },
 
     // --- commerce rules ----------------------------------------------------

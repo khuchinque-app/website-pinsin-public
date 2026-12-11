@@ -35,6 +35,11 @@ apps/storefront/tsconfig.tsbuildinfo
 # Agent / owner backups and dumps
 .backups/
 uploads/
+
+# Assistant bubble uploads and chat history (private, never committed; the
+# owner deletes old files by hand)
+apps/backend/assistant-media/
+apps/backend/assistant-history/
 *.sql
 *.dump
 *.tar.gz
@@ -60,3 +65,6 @@ yarn-error.log*
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Generated responsive image variants (recreated by scripts/generate-site.cjs)
+apps/backend/static/opt/

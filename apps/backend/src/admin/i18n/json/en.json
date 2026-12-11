@@ -1,0 +1,45 @@
+{
+  "app": {
+    "nav": {
+      "settings": {
+        "header": "Pengaturan"
+      }
+    }
+  },
+  "orders": {
+    "domain": "Pesanan"
+  },
+  "draftOrders": {
+    "domain": "Draf Pesanan"
+  },
+  "products": {
+    "domain": "Produk"
+  },
+  "collections": {
+    "domain": "Koleksi"
+  },
+  "categories": {
+    "domain": "Kategori"
+  },
+  "inventory": {
+    "domain": "Stok"
+  },
+  "customers": {
+    "domain": "Pelanggan"
+  },
+  "customerGroups": {
+    "domain": "Grup Pelanggan"
+  },
+  "promotions": {
+    "domain": "Promo"
+  },
+  "priceLists": {
+    "domain": "Daftar Harga"
+  },
+  "store": {
+    "domain": "Toko"
+  },
+  "users": {
+    "domain": "Pengguna"
+  }
+}

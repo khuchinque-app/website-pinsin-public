@@ -16,6 +16,17 @@ const ContentPage = model.define("content_page", {
   is_published: model.boolean().default(false),
   rank: model.number().default(0),
   updated_by: model.text().nullable(),
+
+  // "halaman" (info page) or "artikel" (Pusat Edukasi article).
+  page_type: model.text().default("halaman"),
+  excerpt: model.text().nullable(),
+  author_name: model.text().nullable(),
+  author_role: model.text().nullable(),
+  author_photo_url: model.text().nullable(),
+  og_image_url: model.text().nullable(),
+  canonical_url: model.text().nullable(),
+  published_at: model.dateTime().nullable(),
+  related_handles: model.json().nullable(),
 })
 
 export default ContentPage
